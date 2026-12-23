@@ -13,10 +13,6 @@ def prepare(df):
     d["atr"] = tr.rolling(14).mean()
     d["hl22"] = (d.High - d.Low).rolling(C.VOL_DAYS).mean()
     d["vol20"] = d.Volume.rolling(20).mean()
-    # מצב ה-Trend Template בכל יום (בלי RS), כדי לבדוק בעבר רק ימים שהסורק היה מעביר
-    hi52, lo52 = d.High.rolling(252).max(), d.Low.rolling(252).min()
-    d["tt"] = ((c > d.ma50) & (d.ma50 > d.ma150) & (d.ma150 > d.ma200) & (d.ma200 > d.ma200.shift(21))
-               & (c >= lo52 * 1.30) & (c >= hi52 * 0.75))
     sl = np.where(d.Low == d.Low.rolling(2 * w + 1, center=True).min())[0]
     sh = np.where(d.High == d.High.rolling(2 * w + 1, center=True).max())[0]
     return d, sl, sh

@@ -41,10 +41,22 @@ def test_breakout_without_trigger_is_skipped():
 def test_high_risk_downgrades():
     assert grade(plan(stop=88.0, tp1=130.0))["letter"] != "A"
 
-def test_steady_uptrend_passes_template_except_rs():
-    df = make(np.linspace(50, 150, 300))
-    assert tt.check(df, rs_pct=90) is None
-    assert tt.check(df, rs_pct=10) == "tt8_rs"
+def test_trend_conditions():
+    assert tt.check(make(np.linspace(50, 150, 300))) is None
+    assert tt.check(make(np.linspace(150, 50, 300))) == "tt1_above_150_200"
+
+def test_scanner_and_backtest_share_conditions():
+    rng = np.random.default_rng(1)
+    df = make(50 * np.exp(np.cumsum(rng.normal(0.001, 0.015, 500))))
+    daily = tt.passes(df)
+    for n in range(260, 500, 20):                 # אין מבט לעתיד: אותה תשובה גם על נתונים חתוכים
+        assert (tt.check(df.iloc[:n]) is None) == bool(daily.iloc[n - 1])
+
+def test_market_filter_keeps_only_up_market_trades():
+    k = {("דגל", m): [(1.0, True)] * 40 + [(-1.0, False)] * 40 for m in backtest.METHODS}
+    assert backtest.judge(k, {}, "דגל")["avg_r"] == 0.0
+    j = backtest.judge(k, {}, "דגל", only_up=True)
+    assert j["n"] == 40 and j["avg_r"] == 1.0
 
 def _plan_at(base_low):
     d, _, _ = prepare(make([100] * 60))           # סטופ תנודתיות: 99 - 2*2 = 95
@@ -68,7 +80,7 @@ def test_paper_trade_profit():
     assert p["status"] == "closed" and abs(paper.pnl(p) - p["usd"] * 0.15) < 1e-6   # חצי ב-10%, חצי ב-20%
 
 def test_pool_decides_and_own_history_only_nudges():
-    k = lambda rs: {("דגל", m): rs for m in backtest.METHODS}
+    k = lambda rs: {("דגל", m): [(r, True) for r in rs] for m in backtest.METHODS}
     good, bad = [1.0, 1.0, -0.5] * 20, [-1.0] * 12
     j = backtest.judge(k(good), k(bad), "דגל")
     assert j["verdict"] == "מאושר" and j["bonus"] < 0

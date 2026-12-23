@@ -1,4 +1,4 @@
-"""סורק: S&P 500 + Nasdaq 100, לפי Trend Template, מבנה מגמה, מחזור ושווי שוק.
+"""סורק: S&P 500 + Nasdaq 100, לפי ארבעת תנאי המגמה, מבנה מגמה, מחזור ושווי שוק.
 רץ אחרי הסגירה. שומר את הרשימה בטבלת watchlist."""
 import time
 import config as C
@@ -29,7 +29,7 @@ def check(t, df, rs_pct):
     c = df["Close"]
     if float((c * df["Volume"]).tail(20).mean()) < C.MIN_DOLLAR_VOL:
         return False, "low_volume"
-    failed = tt.check(df, rs_pct)
+    failed = tt.check(df)
     if failed:
         return False, failed
     d, sl, sh = prepare(df)

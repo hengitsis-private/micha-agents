@@ -1,4 +1,5 @@
-"""שמונת התנאים של Minervini, עם קירוב לדירוג החוזק היחסי (RS)."""
+"""ארבעת תנאי המגמה המרכזיים מתוך ה-Trend Template של Minervini.
+הסורק וה-backtest משתמשים באותה הגדרה. ה-RS מחושב להצגה בלבד ואינו מסנן."""
 import pandas as pd
 import config as C
 
@@ -14,22 +15,21 @@ def rs_percentiles(frames):
     s = pd.Series({t: v for t, v in scores.items() if v is not None})
     return (s.rank(pct=True) * 100).round().to_dict()
 
-def check(df, rs_pct):
-    """מחזיר את שם התנאי הראשון שנכשל, או None אם כולם עברו."""
-    c = df["Close"]; price = float(c.iloc[-1])
-    ma50, ma150, ma200 = (c.rolling(n).mean() for n in (50, 150, 200))
-    m50, m150, m200 = float(ma50.iloc[-1]), float(ma150.iloc[-1]), float(ma200.iloc[-1])
-    hi52, lo52 = float(df.High.tail(252).max()), float(df.Low.tail(252).min())
-    for name, ok in (
-        ("tt1_above_150_200", price > m150 and price > m200),
-        ("tt2_150_above_200", m150 > m200),
-        ("tt3_200_rising",    m200 > float(ma200.iloc[-22])),
-        ("tt4_50_above",      m50 > m150 and m50 > m200),
-        ("tt5_above_50",      price > m50),
-        ("tt6_30pct_off_low", price >= lo52 * 1.30),
-        ("tt7_near_high",     price >= hi52 * 0.75),
-        ("tt8_rs",            rs_pct is not None and rs_pct >= C.RS_MIN),
-    ):
-        if not ok:
-            return name
-    return None
+def conditions(df):
+    """{שם תנאי: סדרה של אמת/שקר לכל יום}. שינוי כאן חל גם על הסורק וגם על ה-backtest."""
+    c = df["Close"]
+    ma150, ma200 = c.rolling(150).mean(), c.rolling(200).mean()
+    return {
+        "tt1_above_150_200": (c > ma150) & (c > ma200),
+        "tt2_150_above_200": ma150 > ma200,
+        "tt3_200_rising":    ma200 > ma200.shift(C.MA200_RISING_DAYS),
+        "tt4_near_high":     c >= df["High"].rolling(252).max() * (1 - C.MAX_FROM_HIGH),
+    }
+
+def passes(df):
+    """לכל יום: האם כל התנאים התקיימו."""
+    return pd.concat(conditions(df), axis=1).all(axis=1)
+
+def check(df):
+    """מחזיר את שם התנאי הראשון שנכשל היום, או None אם כולם עברו."""
+    return next((name for name, ok in conditions(df).items() if not ok.iloc[-1]), None)

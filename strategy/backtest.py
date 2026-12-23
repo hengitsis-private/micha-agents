@@ -6,6 +6,7 @@ from strategy.setups import pullback
 from strategy.patterns import pattern_setups
 from strategy.grading import grade
 from strategy.exits import simulate
+from strategy import trend_template
 
 METHODS = ("classic", "bulkowski")
 
@@ -25,10 +26,16 @@ def _stats(rs):
     return dict(n=len(rs), win_rate=round(sum(r > 0 for r in rs) / len(rs), 2),
                 avg_r=round(float(np.mean(rs)), 2))
 
-def collect(d, sl, sh):
-    """כל העסקאות שהיו במניה אחת: {(סוג סטאפ, שיטה): [תוצאות R]}. בלי עסקאות חופפות מאותו סוג."""
+def market_up(index_df):
+    """לכל יום: האם מדד השוק (SPY) סגר מעל ממוצע 200 שלו."""
+    c = index_df["Close"]
+    return c > c.rolling(200).mean()
+
+def collect(d, sl, sh, market):
+    """כל העסקאות שהיו במניה אחת: {(סוג סטאפ, שיטה): [(תוצאה ב-R, האם השוק היה מעל ממוצע 200)]}. בלי עסקאות חופפות מאותו סוג."""
     out, busy = {}, {}
-    tt = d["tt"].values
+    tt = trend_template.passes(d).values
+    up = market.reindex(d.index).ffill().eq(True).values
     for i in range(252, len(d) - 1 - C.MAX_HOLD_DAYS):
         if not tt[i]:
             continue
@@ -40,7 +47,7 @@ def collect(d, sl, sh):
             for m in METHODS:
                 r = simulate(d, s, m)
                 if r is not None:
-                    out.setdefault((kind, m), []).append(r)
+                    out.setdefault((kind, m), []).append((r, bool(up[i])))
     return out
 
 def merge(parts):
@@ -50,11 +57,14 @@ def merge(parts):
             out.setdefault(k, []).extend(rs)
     return out
 
-def judge(pool, own, kind):
+def _pick(trades, only_up):
+    return [r for r, up in trades if up or not only_up]
+
+def judge(pool, own, kind, only_up=False):
     """פסיקה לסוג סטאפ לפי המדגם המשותף, עם הסטטיסטיקה של המניה עצמה לידה."""
-    by = {m: _stats(pool.get((kind, m), [])) for m in METHODS}
+    by = {m: _stats(_pick(pool.get((kind, m), []), only_up)) for m in METHODS}
     best = max(METHODS, key=lambda m: by[m]["avg_r"] if by[m]["avg_r"] is not None else -99)
-    b, mine = by[best], _stats(own.get((kind, best), []))
+    b, mine = by[best], _stats(_pick(own.get((kind, best), []), only_up))
     if b["n"] < C.BT_MIN_POOL: verdict = "אין מספיק מידע"
     elif b["avg_r"] > C.BT_MIN_AVG_R and b["win_rate"] >= C.BT_MIN_WIN_RATE: verdict = "מאושר"
     else: verdict = "נדחה"

@@ -18,7 +18,20 @@ def load_watchlist():
         cur.execute("SELECT ticker FROM watchlist")
         return [r[0] for r in cur.fetchall()]
 
-def build_pool():
+def compare_market_filter(pool):
+    """משווה כל סוג סטאפ בכל התקופות מול רק תקופות שבהן ה-S&P מעל ממוצע 200."""
+    lines = ["תוצאות ה-backtest על המדגם (ממוצע R לעסקה):"]
+    for kind in sorted({k for k, _ in pool}):
+        parts = []
+        for name, only_up in (("הכל", False), ("רק כשה-S&P מעל 200", True)):
+            j = backtest.judge(pool, {}, kind, only_up)
+            log.info("pool result", type=kind, market_filter=only_up, n=j["n"], win_rate=j["win_rate"],
+                     avg_r=j["avg_r"], method=j["method"], verdict=j["verdict"])
+            parts.append(f"  {name}: {j['n']} מקרים, ממוצע {j['avg_r']}R, הצלחה {j['win_rate']}, {j['verdict']}")
+        lines += ["", kind] + parts
+    return "\n".join(lines)
+
+def build_pool(market):
     """עסקאות העבר של כל סוגי הסטאפים, על מדגם קבוע מכל המדד.
     לא על הרשימה של הסורק: היא נבחרה כי המניות בה עלו, והתוצאה הייתה יוצאת טובה מדי."""
     names = data.sp500_nasdaq100()
@@ -28,18 +41,14 @@ def build_pool():
         for t, df in data.daily_many(names[i:i + C.SCAN_BATCH], C.BT_YEARS).items():
             try:
                 if len(df) >= 400:
-                    parts.append(backtest.collect(*prepare(df)))
+                    parts.append(backtest.collect(*prepare(df), market))
             except Exception:
                 log.error("pool ticker failed", ticker=t)
     pool = backtest.merge(parts)
-    for kind in sorted({k for k, _ in pool}):
-        j = backtest.judge(pool, {}, kind)
-        log.info("pool result", type=kind, n=j["n"], win_rate=j["win_rate"], avg_r=j["avg_r"],
-                 method=j["method"], verdict=j["verdict"])
     log.info("pool ready", tickers=len(parts))
     return pool
 
-def evaluate(t, pool):
+def evaluate(t, pool, market):
     """מחזיר (שורה או None, סטטוס לסטטיסטיקה)."""
     df = data.daily(t, C.BT_YEARS)
     if len(df) < 400:
@@ -52,7 +61,7 @@ def evaluate(t, pool):
     if g["letter"] == "C":
         log.info("graded C", ticker=t, **g)
         return None, "graded_c"
-    bt = backtest.judge(pool, backtest.collect(d, sl, sh), s["type"])
+    bt = backtest.judge(pool, backtest.collect(d, sl, sh, market), s["type"], C.MARKET_FILTER)
     g["quality"] = max(0, min(100, g["quality"] + bt["bonus"]))
     row = dict(ticker=t, **{k: v for k, v in s.items() if k != "i"}, **g, backtest=bt,
                setup_date=str(d.index[-1].date()))
@@ -94,13 +103,17 @@ def main():
     start, approved, stats = time.time(), [], {}
     with RunLock(C.LOCKS["grade"], log):
         try:
-            pool = build_pool()
+            market = backtest.market_up(data.daily("SPY", C.BT_YEARS))
+            pool = build_pool(market)
         except Exception:
             log.error("pool failed")
             telegram(f"הציון נכשל: אין נתונים ל-backtest. run_id: {RUN_ID}", log); return
-        for t in load_watchlist():
+        telegram(compare_market_filter(pool), log)
+        market_ok = bool(market.iloc[-1]) or not C.MARKET_FILTER
+        log.info("market", above_200=bool(market.iloc[-1]), filter_on=C.MARKET_FILTER)
+        for t in load_watchlist() if market_ok else []:
             try:
-                row, status = evaluate(t, pool)
+                row, status = evaluate(t, pool, market)
                 if row: approved.append(row)
             except Exception:
                 status = "failed"; log.error("ticker failed", ticker=t)
