@@ -1,0 +1,62 @@
+"""תוכנית יציאה: סטופ, שני יעדים, סטופ נגרר ועצירת זמן.
+אותו קוד משמש גם את ה-backtest וגם את המעקב, כך שההתנהגות זהה."""
+import numpy as np
+import config as C
+from strategy.indicators import vol_stop
+
+def build_plan(d, i, kind, entry_type, entry, base_low, signals,
+               tp1=None, tp2_hint=None, height=None):
+    """בונה סטאפ מלא. סטופ = הנמוך מבין הסטופ המבני וסטופ התנודתיות."""
+    vs = vol_stop(d, i)
+    stop = min(base_low, vs) if vs is not None else base_low
+    if stop >= entry:
+        return None
+    risk = entry - stop
+    if height:                                    # תבנית: יעדים לפי גובה התבנית
+        tp1, tp2 = entry + 0.5 * height, entry + height
+    else:                                         # תיקון: התנגדות קרובה ושיא קודם
+        tp1 = tp1 if tp1 and tp1 > entry else entry + C.MIN_RR_TARGET * risk
+        tp2 = max(tp2_hint or 0, entry + C.MIN_RR_TARGET * risk)
+    tp2 = max(tp2, tp1 + 0.5 * risk)
+    r = d.iloc[i]
+    return dict(i=i, type=kind, entry_type=entry_type, entry=float(entry),
+                stop=float(stop), structural_stop=float(base_low), vol_stop=vs,
+                tp1=float(tp1), tp2=float(tp2), signals=signals,
+                atr=float(r.atr), ma150=float(r.ma150),
+                vol_ratio=float(r.Volume / r.vol20) if r.vol20 else 1.0)
+
+def trailing_stop(d, j, current):
+    """גרירה לפי Bulkowski: אף פעם לא יורד."""
+    vs = vol_stop(d, j)
+    return max(current, vs) if vs is not None else current
+
+def simulate(d, s, method="bulkowski"):
+    """מדמה את העסקה מיום הסטאפ. מחזיר תוצאה ביחידות סיכון (R), או None אם לא הייתה כניסה.
+    classic: סטופ מבני, אחרי יעד 1 לכניסה, יציאה בסגירה מתחת לממוצע 20.
+    bulkowski: הנמוך מבין הסטופים, אחרי יעד 1 נגרר בכל שיא חדש."""
+    e, start = s["entry"], s["i"]
+    if s["entry_type"] == "breakout":            # תבנית: מחכים לפריצה
+        last = min(start + 1 + C.BREAKOUT_TRIGGER_DAYS, len(d))
+        start = next((j for j in range(start + 1, last) if d.High.iloc[j] >= e), None)
+        if start is None:
+            return None
+    stop0 = s["structural_stop"] if method == "classic" else s["stop"]
+    risk = e - stop0
+    if risk <= 0:
+        return None
+    stop, half, pnl, peak = stop0, False, 0.0, e
+    end = min(start + 1 + C.MAX_HOLD_DAYS, len(d))
+    for k, j in enumerate(range(start + 1, end), 1):
+        r = d.iloc[j]; size = 0.5 if half else 1.0
+        if r.Low <= stop:                         # סטופ קודם (הנחה שמרנית)
+            return (pnl + size * (stop - e)) / risk
+        if not half and r.High >= s["tp1"]:
+            pnl += 0.5 * (s["tp1"] - e); half = True; stop = max(stop, e)
+        if half and r.High >= s["tp2"]:
+            return (pnl + 0.5 * (s["tp2"] - e)) / risk
+        if half and method == "bulkowski" and r.High > peak:
+            stop = trailing_stop(d, j, stop)
+        peak = max(peak, r.High)
+        if (half and method == "classic" and r.Close < r.ma20) or (not half and k >= C.TIME_STOP_DAYS):
+            return (pnl + (0.5 if half else 1.0) * (r.Close - e)) / risk
+    return (pnl + (0.5 if half else 1.0) * (d.Close.iloc[end - 1] - e)) / risk

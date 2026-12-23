@@ -1,0 +1,42 @@
+"""כל הפרמטרים של המערכת במקום אחד. משנים כאן, לא בתוך הקוד."""
+
+# --- סורק ---
+MIN_MCAP = 2_000_000_000          # שווי שוק מינימלי בדולרים
+MIN_DOLLAR_VOL = 20_000_000       # מחזור יומי ממוצע מינימלי בדולרים
+RS_MIN = 70                       # חוזק יחסי מינימלי (אחוזון)
+SCAN_BATCH = 50                   # מניות בכל הורדה
+SCAN_PERIOD = "14mo"
+
+# --- אינדיקטורים ---
+SWING_WINDOW = 5                  # ימים מכל צד לזיהוי שפל/שיא
+VOL_DAYS = 22                     # חלון התנודתיות של Bulkowski
+
+# --- סטאפ תיקון ---
+NEAR_MA20_PCT = 0.02
+NEAR_SUPPORT_PCT = 0.03
+FIB_LOOKBACK = 120
+
+# --- סטופים ויעדים ---
+STRUCT_STOP_BUFFER = 0.99         # 1% מתחת לשפל
+VOL_MULT = 2.0                    # מכפיל סטופ התנודתיות
+MAX_RISK_PCT = 8.0                # מעל זה הדרגה יורדת
+MIN_RR_TARGET = 2.0               # יעד ברירת מחדל ביחידות סיכון
+
+# --- ציון ---
+GRADE_A = dict(quality=75, rr=2.0)
+GRADE_B = dict(quality=55, rr=1.5)
+
+# --- ניהול עסקה ---
+TIME_STOP_DAYS = 10               # ימי מסחר בלי יעד 1
+MAX_HOLD_DAYS = 30
+BREAKOUT_TRIGGER_DAYS = 5         # כמה ימים מחכים לפריצה
+ENTRY_TOL = 0.01                  # אזור כניסה בסטאפ תיקון
+
+# --- Backtest ---
+BT_YEARS = "5y"
+BT_MIN_SAMPLES = 10
+BT_MIN_AVG_R = 0.3
+BT_MIN_WIN_RATE = 0.5
+
+# --- נעילות (מזהה ייחודי לכל ג'וב) ---
+LOCKS = dict(scan=434343, grade=454545, morning=424242, monitor=464646)
