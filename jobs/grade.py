@@ -1,6 +1,6 @@
 """ציון ו-Backtest: לכל מניה ברשימה מזהה את הסטאפ הנוכחי הטוב ביותר, נותן דרגה,
-ומריץ backtest של 5 שנים. המאושרים נשמרים ב-trade_candidates."""
-import time
+ובודק את סוג הסטאפ ב-backtest של 5 שנים על מדגם מניות מהמדד. המאושרים נשמרים ב-trade_candidates."""
+import random, time
 import config as C
 from core.log import Logger, RUN_ID
 from core.db import RunLock, tx, dumps
@@ -18,7 +18,28 @@ def load_watchlist():
         cur.execute("SELECT ticker FROM watchlist")
         return [r[0] for r in cur.fetchall()]
 
-def evaluate(t):
+def build_pool():
+    """עסקאות העבר של כל סוגי הסטאפים, על מדגם קבוע מכל המדד.
+    לא על הרשימה של הסורק: היא נבחרה כי המניות בה עלו, והתוצאה הייתה יוצאת טובה מדי."""
+    names = data.sp500_nasdaq100()
+    names = random.Random(C.BT_POOL_SEED).sample(names, min(C.BT_POOL_SIZE, len(names)))
+    parts = []
+    for i in range(0, len(names), C.SCAN_BATCH):
+        for t, df in data.daily_many(names[i:i + C.SCAN_BATCH], C.BT_YEARS).items():
+            try:
+                if len(df) >= 400:
+                    parts.append(backtest.collect(*prepare(df)))
+            except Exception:
+                log.error("pool ticker failed", ticker=t)
+    pool = backtest.merge(parts)
+    for kind in sorted({k for k, _ in pool}):
+        j = backtest.judge(pool, {}, kind)
+        log.info("pool result", type=kind, n=j["n"], win_rate=j["win_rate"], avg_r=j["avg_r"],
+                 method=j["method"], verdict=j["verdict"])
+    log.info("pool ready", tickers=len(parts))
+    return pool
+
+def evaluate(t, pool):
     """מחזיר (שורה או None, סטטוס לסטטיסטיקה)."""
     df = data.daily(t, C.BT_YEARS)
     if len(df) < 400:
@@ -31,12 +52,16 @@ def evaluate(t):
     if g["letter"] == "C":
         log.info("graded C", ticker=t, **g)
         return None, "graded_c"
-    bt = backtest.run(d, sl, sh, s["type"])
+    bt = backtest.judge(pool, backtest.collect(d, sl, sh), s["type"])
+    g["quality"] = max(0, min(100, g["quality"] + bt["bonus"]))
     row = dict(ticker=t, **{k: v for k, v in s.items() if k != "i"}, **g, backtest=bt,
                setup_date=str(d.index[-1].date()))
     log.info("graded", ticker=t, type=s["type"], letter=g["letter"], verdict=bt["verdict"],
-             n=bt["n"], avg_r=bt["avg_r"], method=bt["method"])
-    return (row, "approved") if bt["verdict"] == "מאושר" else (None, "rejected")
+             n=bt["n"], avg_r=bt["avg_r"], method=bt["method"],
+             own_n=bt["own"]["n"], own_avg_r=bt["own"]["avg_r"])
+    if bt["verdict"] == "מאושר":
+        return row, "approved"
+    return None, "rejected" if bt["verdict"] == "נדחה" else "not_enough_info"
 
 def save_candidates(rows):
     """פוזיציות פתוחות נשמרות עם התוכנית המקורית. כל השאר מתחלף ומתאפס."""
@@ -54,27 +79,34 @@ def save_candidates(rows):
 
 def format_candidate(r):
     p, bt = (lambda x: round(x, 2)), r["backtest"]
-    cmp = bt["compare"]
+    cmp, own = bt["compare"], bt.get("own") or {}
+    mine = f"{own['n']} מקרים, ממוצע {own['avg_r']}R" if own.get("n") else "אין מקרים"
     return (f"{r['ticker']} | {r['type']} | דרגה {r['letter']} | איכות {r['quality']} | סיכון {r['risk']}\n"
             f"כניסה {p(r['entry'])}{' (בפריצה)' if r['entry_type'] == 'breakout' else ''}"
             f"  סטופ {p(r['stop'])} (-{r['risk_pct']}%)\n"
             f"יעד 1 {p(r['tp1'])} (+{r['gain1_pct']}%)  יעד 2 {p(r['tp2'])} (+{r['gain2_pct']}%)  R:R {r['rr']}\n"
             f"אותות: {', '.join(r['signals'])}\n"
-            f"Backtest: {bt['n']} מקרים, הצלחה {bt['win_rate']}, ממוצע {bt['avg_r']}R | "
-            f"סטופ {bt['method']} (קלאסי {cmp['classic']['avg_r']}R, Bulkowski {cmp['bulkowski']['avg_r']}R)")
+            f"Backtest על המדגם: {bt['n']} מקרים, הצלחה {bt['win_rate']}, ממוצע {bt['avg_r']}R | "
+            f"סטופ {bt['method']} (קלאסי {cmp['classic']['avg_r']}R, Bulkowski {cmp['bulkowski']['avg_r']}R)\n"
+            f"במניה עצמה: {mine}")
 
 def main():
     start, approved, stats = time.time(), [], {}
     with RunLock(C.LOCKS["grade"], log):
+        try:
+            pool = build_pool()
+        except Exception:
+            log.error("pool failed")
+            telegram(f"הציון נכשל: אין נתונים ל-backtest. run_id: {RUN_ID}", log); return
         for t in load_watchlist():
             try:
-                row, status = evaluate(t)
+                row, status = evaluate(t, pool)
                 if row: approved.append(row)
             except Exception:
                 status = "failed"; log.error("ticker failed", ticker=t)
             stats[status] = stats.get(status, 0) + 1
             time.sleep(0.5)
-        approved.sort(key=lambda r: (r["letter"], -(r["backtest"]["avg_r"] or 0)))
+        approved.sort(key=lambda r: (r["letter"], -r["quality"]))
         save_candidates(approved)
     log.info("grading finished", saved=len(approved), seconds=round(time.time() - start, 1), stats=stats)
     telegram("\n\n".join(map(format_candidate, approved)) if approved

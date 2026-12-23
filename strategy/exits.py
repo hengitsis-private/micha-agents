@@ -45,16 +45,21 @@ def simulate(d, s, method="bulkowski"):
         start = next((j for j in range(start + 1, last) if d.High.iloc[j] >= e), None)
         if start is None:
             return None
+        e = max(e, float(d.Open.iloc[start]))     # נפתחה בפער מעל הקו: נכנסים במחיר הפתיחה
+        if e >= s["tp1"]:
+            return None                           # ברחה לפני שאפשר היה להיכנס
     stop0 = s["stop"]
     risk = e - stop0
     if risk <= 0:
         return None
+    if s["entry_type"] == "breakout" and d.Low.iloc[start] <= stop0:
+        return -1.0                               # סטופ כבר ביום הפריצה (הנחה שמרנית)
     stop, half, pnl, peak = stop0, False, 0.0, e
     end = min(start + 1 + C.MAX_HOLD_DAYS, len(d))
     for k, j in enumerate(range(start + 1, end), 1):
         r = d.iloc[j]; size = 0.5 if half else 1.0
         if r.Low <= stop:                         # סטופ קודם (הנחה שמרנית)
-            return (pnl + size * (stop - e)) / risk
+            return (pnl + size * (min(stop, r.Open) - e)) / risk   # פער למטה: יוצאים בפתיחה
         if not half and r.High >= s["tp1"]:
             pnl += 0.5 * (s["tp1"] - e); half = True; stop = max(stop, e)
         if half and r.High >= s["tp2"]:

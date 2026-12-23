@@ -3,7 +3,7 @@ import numpy as np, pandas as pd
 from strategy.indicators import prepare
 from strategy.exits import build_plan, simulate
 from strategy.grading import grade
-from strategy import paper, trend_template as tt
+from strategy import backtest, paper, trend_template as tt
 
 def make(prices):
     p = np.array(prices, dtype=float)
@@ -17,8 +17,17 @@ def plan(**kw):
     return {**base, **kw}
 
 def test_stop_hit_is_minus_one_r():
-    d, _, _ = prepare(make([100] + [94] * 40))
+    d, _, _ = prepare(make([100, 95.5] + [94] * 40))
     assert simulate(d, plan(), "classic") == -1.0
+
+def test_gap_below_stop_exits_at_open():
+    d, _, _ = prepare(make([100] + [94] * 40))
+    assert abs(simulate(d, plan(), "classic") + 1.2) < 1e-9
+
+def test_breakout_gap_enters_at_open():
+    d, _, _ = prepare(make([99, 104] + [104] * 5 + [90] * 40))
+    r = simulate(d, plan(entry_type="breakout"), "classic")
+    assert abs(r - (90 - 104) / (104 - 95)) < 1e-9
 
 def test_both_targets_hit():
     d, _, _ = prepare(make([100, 105, 111, 115, 121] + [121] * 40))
@@ -57,3 +66,11 @@ def test_paper_trade_profit():
     assert abs(paper.pnl(p, 110.0) - p["usd"] * 0.10) < 1e-6
     p = paper.update(p, "tp1", dict(status="closed", result="tp2", stop=100.0), c, q(120.0), "2026-01-09")
     assert p["status"] == "closed" and abs(paper.pnl(p) - p["usd"] * 0.15) < 1e-6   # חצי ב-10%, חצי ב-20%
+
+def test_pool_decides_and_own_history_only_nudges():
+    k = lambda rs: {("דגל", m): rs for m in backtest.METHODS}
+    good, bad = [1.0, 1.0, -0.5] * 20, [-1.0] * 12
+    j = backtest.judge(k(good), k(bad), "דגל")
+    assert j["verdict"] == "מאושר" and j["bonus"] < 0
+    assert backtest.judge(k(good[:9]), {}, "דגל")["verdict"] == "אין מספיק מידע"
+    assert backtest.judge(k([-1.0] * 40), k(good), "דגל")["verdict"] == "נדחה"
