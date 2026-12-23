@@ -14,7 +14,7 @@ def grade(s):
     atr_pct = s["atr"] / e * 100
     risk = ("נמוך" if risk_pct < 4 and atr_pct < 2.5 else
             "גבוה" if risk_pct > 8 or atr_pct > 4 else "בינוני")
-    rr = (s["tp1"] - e) / (e - stop)
+    rr = (s[s.get("rr_on", "tp1")] - e) / (e - stop)
 
     if q >= C.GRADE_A["quality"] and rr >= C.GRADE_A["rr"] and risk != "גבוה": letter = "A"
     elif q >= C.GRADE_B["quality"] and rr >= C.GRADE_B["rr"]: letter = "B"

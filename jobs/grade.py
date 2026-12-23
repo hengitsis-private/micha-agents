@@ -18,17 +18,26 @@ def load_watchlist():
         cur.execute("SELECT ticker FROM watchlist")
         return [r[0] for r in cur.fetchall()]
 
-def compare_market_filter(pool):
-    """משווה כל סוג סטאפ בכל התקופות מול רק תקופות שבהן ה-S&P מעל ממוצע 200."""
-    lines = ["תוצאות ה-backtest על המדגם (ממוצע R לעסקה):"]
-    for kind in sorted({k for k, _ in pool}):
-        parts = []
-        for name, only_up in (("הכל", False), ("רק כשה-S&P מעל 200", True)):
-            j = backtest.judge(pool, {}, kind, only_up)
-            log.info("pool result", type=kind, market_filter=only_up, n=j["n"], win_rate=j["win_rate"],
-                     avg_r=j["avg_r"], method=j["method"], verdict=j["verdict"])
-            parts.append(f"  {name}: {j['n']} מקרים, ממוצע {j['avg_r']}R, הצלחה {j['win_rate']}, {j['verdict']}")
-        lines += ["", kind] + parts
+def compare_plans(pool):
+    """משווה את תוכניות היציאה לכל סוג סטאפ, מול כניסה ביום אקראי באותן מניות."""
+    lines = ["השוואת תוכניות יציאה (ממוצע R לעסקה, בסוגריים טווח הטעות)"]
+    winners = []
+    for kind in sorted({k[1] for k in pool}):
+        lines += ["", kind]
+        for plan, p in C.EXIT_PLANS.items():
+            if kind == "תיקון" and plan != "half":
+                continue                          # בתיקון היעדים לא תלויים בגובה תבנית
+            r = backtest.compare(pool, plan, kind)
+            log.info("plan result", type=kind, plan=plan, **r)
+            label = p["label"] if kind != "תיקון" else "הקיימת"
+            if "avg_r" not in r:
+                lines.append(f"• {label}: רק {r['n']} עסקאות, אין מספיק מידע"); continue
+            if r["passed"]:
+                winners.append(f"{kind}, {label}")
+            lines.append(f"• {label}: {r['avg_r']}R (±{r['err']}), אקראי {r['random_r']}R, "
+                         f"חצי ראשון {r['first_half']} שני {r['second_half']}, {r['n']} עסקאות"
+                         + (" ✓" if r["passed"] else ""))
+    lines += ["", "עברו: " + "; ".join(winners) if winners else "אף תוכנית לא הייתה טובה בבירור מכניסה אקראית."]
     return "\n".join(lines)
 
 def build_pool(market):
@@ -36,12 +45,13 @@ def build_pool(market):
     לא על הרשימה של הסורק: היא נבחרה כי המניות בה עלו, והתוצאה הייתה יוצאת טובה מדי."""
     names = data.sp500_nasdaq100()
     names = random.Random(C.BT_POOL_SEED).sample(names, min(C.BT_POOL_SIZE, len(names)))
+    plans = list(C.EXIT_PLANS) if C.COMPARE_PLANS else None
     parts = []
     for i in range(0, len(names), C.SCAN_BATCH):
         for t, df in data.daily_many(names[i:i + C.SCAN_BATCH], C.BT_YEARS).items():
             try:
                 if len(df) >= 400:
-                    parts.append(backtest.collect(*prepare(df), market))
+                    parts.append(backtest.collect(*prepare(df), market, plans, C.CONTROLS if C.COMPARE_PLANS else 0))
             except Exception:
                 log.error("pool ticker failed", ticker=t)
     pool = backtest.merge(parts)
@@ -108,7 +118,8 @@ def main():
         except Exception:
             log.error("pool failed")
             telegram(f"הציון נכשל: אין נתונים ל-backtest. run_id: {RUN_ID}", log); return
-        telegram(compare_market_filter(pool), log)
+        if C.COMPARE_PLANS:
+            telegram(compare_plans(pool), log)
         market_ok = bool(market.iloc[-1]) or not C.MARKET_FILTER
         log.info("market", above_200=bool(market.iloc[-1]), filter_on=C.MARKET_FILTER)
         for t in load_watchlist() if market_ok else []:

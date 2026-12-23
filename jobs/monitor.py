@@ -46,9 +46,9 @@ def step(t, c, s, q):
                     f"{t} ({c['type']}): {how} ב-{p(q['last'])}. סטופ {p(c['stop'])}, "
                     f"יעד 1 {p(c['tp1'])}, יעד 2 {p(c['tp2'])}. דרגה {c['letter']}.")
     elif st == "in_position":
-        if trading_days_since(s["entered_date"]) >= C.TIME_STOP_DAYS:
+        if trading_days_since(s["entered_date"]) >= c.get("time_stop", C.TIME_STOP_DAYS):
             return ({**s, "status": "closed", "result": "time_stop"},
-                    f"{t}: עברו {C.TIME_STOP_DAYS} ימי מסחר בלי יעד 1. הסטאפ נגמר, יציאה ב-{p(q['last'])}.")
+                    f"{t}: עברו {c.get('time_stop', C.TIME_STOP_DAYS)} ימי מסחר בלי יעד 1. הסטאפ נגמר, יציאה ב-{p(q['last'])}.")
         if q["low"] <= s["stop"]:
             return {**s, "status": "closed", "result": "stop"}, f"{t}: נפגע סטופ {p(s['stop'])}. הסטאפ נסגר."
         if q["high"] >= c["tp1"]:

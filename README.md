@@ -16,6 +16,7 @@
 - כללי סטאפ: strategy/setups.py, strategy/patterns.py
 - סטופים ויעדים: strategy/exits.py (משפיע גם על ה-backtest וגם על המעקב)
 - תנאי המגמה: strategy/trend_template.py (חל על הסורק ועל ה-backtest)
+- תוכניות יציאה: EXIT_PLANS ו-EXIT_PLAN ב-config.py
 - פילטר S&P: MARKET_FILTER ב-config.py
 - ציון: strategy/grading.py
 - סכום לעסקה וירטואלית: PAPER_USD ב-config.py, החישוב ב-strategy/paper.py

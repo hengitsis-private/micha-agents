@@ -20,8 +20,21 @@ FIB_LOOKBACK = 120
 # --- סטופים ויעדים ---
 STRUCT_STOP_BUFFER = 0.99         # 1% מתחת לשפל
 VOL_MULT = 2.0                    # מכפיל סטופ התנודתיות
+MIN_STOP_ATR = 1.0                # סטופ קרוב מתנודה יומית אחת (ATR) לא נחשב
 MAX_RISK_PCT = 8.0                # סטופ רחוק מזה = אין סטאפ
 MIN_RR_TARGET = 2.0               # יעד ברירת מחדל ביחידות סיכון
+
+# --- תוכניות יציאה לתבניות פריצה ---
+# tp1, tp2: כפולות של גובה התבנית. days: עצירת זמן. rr_on: מול איזה יעד נמדד יחס סיכוי-סיכון.
+EXIT_PLANS = {
+    "half":     dict(label="הקיימת (חצי גובה)",        tp1=0.5, tp2=1.0, days=10, rr_on="tp1"),
+    "half_rr2": dict(label="הקיימת, יחס מול יעד 2",    tp1=0.5, tp2=1.0, days=10, rr_on="tp2"),
+    "full":     dict(label="גובה מלא, 10 ימים",        tp1=1.0, tp2=2.0, days=10, rr_on="tp1"),
+    "full_20":  dict(label="גובה מלא, 20 ימים",        tp1=1.0, tp2=2.0, days=20, rr_on="tp1"),
+}
+EXIT_PLAN = "half"                # התוכנית שבשימוש בפועל
+COMPARE_PLANS = True              # להשוות את כל התוכניות בכל ריצה של grade
+CONTROLS = 3                      # כניסות אקראיות להשוואה, לכל עסקה
 
 # --- ציון ---
 GRADE_A = dict(quality=75, rr=2.0)

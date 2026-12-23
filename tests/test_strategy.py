@@ -1,7 +1,7 @@
 """בדיקות בסיס על נתונים סינתטיים. הרצה: pytest"""
 import numpy as np, pandas as pd
 from strategy.indicators import prepare
-from strategy.exits import build_plan, simulate
+from strategy.exits import build_plan, simulate, with_plan
 from strategy.grading import grade
 from strategy import backtest, paper, trend_template as tt
 
@@ -53,7 +53,7 @@ def test_scanner_and_backtest_share_conditions():
         assert (tt.check(df.iloc[:n]) is None) == bool(daily.iloc[n - 1])
 
 def test_market_filter_keeps_only_up_market_trades():
-    k = {("דגל", m): [(1.0, True)] * 40 + [(-1.0, False)] * 40 for m in backtest.METHODS}
+    k = {("half", "דגל", m): [(1.0, True, False)] * 40 + [(-1.0, False, False)] * 40 for m in backtest.METHODS}
     assert backtest.judge(k, {}, "דגל")["avg_r"] == 0.0
     j = backtest.judge(k, {}, "דגל", only_up=True)
     assert j["n"] == 40 and j["avg_r"] == 1.0
@@ -80,9 +80,28 @@ def test_paper_trade_profit():
     assert p["status"] == "closed" and abs(paper.pnl(p) - p["usd"] * 0.15) < 1e-6   # חצי ב-10%, חצי ב-20%
 
 def test_pool_decides_and_own_history_only_nudges():
-    k = lambda rs: {("דגל", m): [(r, True) for r in rs] for m in backtest.METHODS}
+    k = lambda rs: {("half", "דגל", m): [(r, True, False) for r in rs] for m in backtest.METHODS}
     good, bad = [1.0, 1.0, -0.5] * 20, [-1.0] * 12
     j = backtest.judge(k(good), k(bad), "דגל")
     assert j["verdict"] == "מאושר" and j["bonus"] < 0
     assert backtest.judge(k(good[:9]), {}, "דגל")["verdict"] == "אין מספיק מידע"
     assert backtest.judge(k([-1.0] * 40), k(good), "דגל")["verdict"] == "נדחה"
+
+def test_exit_plans_move_targets():
+    d, _, _ = prepare(make([100] * 60))
+    s = build_plan(d, 59, "דגל", "breakout", 100.0, 95.0, ["דגל"], height=10.0)
+    assert (s["tp1"], s["tp2"]) == (105.0, 110.0)
+    f = with_plan(s, "full_20")
+    assert (f["tp1"], f["tp2"], f["time_stop"], f["stop"]) == (110.0, 120.0, 20, s["stop"])
+    assert grade(with_plan(s, "half_rr2"))["rr"] == 2.0 and grade(s)["rr"] == 1.0
+
+def test_compare_requires_beating_random_entry():
+    rng = np.random.default_rng(0)
+    t = lambda mean, n: [(x, True, i % 2 == 0) for i, x in enumerate(rng.normal(mean, 1, n))]
+    pool = {("full", "דגל", "classic"): t(0.3, 400), ("full", "דגל", "control"): t(0.3, 1200)}
+    assert not backtest.compare(pool, "full", "דגל")["passed"]      # רווחי, אבל לא יותר מאקראי
+    pool[("full", "דגל", "control")] = t(0.0, 1200)
+    assert backtest.compare(pool, "full", "דגל")["passed"]
+
+def test_stop_inside_daily_noise_is_ignored():
+    assert abs(_plan_at(99.5)["stop"] - 95.0) < 1e-6      # חצי דולר, כשהתנודה היומית היא 2
