@@ -6,12 +6,16 @@ from strategy.indicators import vol_stop
 
 def build_plan(d, i, kind, entry_type, entry, base_low, signals,
                tp1=None, tp2_hint=None, height=None):
-    """בונה סטאפ מלא. סטופ = הנמוך מבין הסטופ המבני וסטופ התנודתיות."""
+    """בונה סטאפ מלא. סטופ = הקרוב למחיר מבין הסטופ המבני וסטופ התנודתיות.
+    אם גם הוא רחוק מ-MAX_RISK_PCT, אין סטאפ."""
     vs = vol_stop(d, i)
-    stop = min(base_low, vs) if vs is not None else base_low
-    if stop >= entry:
+    stops = [x for x in (base_low, vs) if x is not None and x < entry]
+    if not stops:
         return None
+    stop = max(stops)
     risk = entry - stop
+    if risk / entry * 100 > C.MAX_RISK_PCT:
+        return None
     if height:                                    # תבנית: יעדים לפי גובה התבנית
         tp1, tp2 = entry + 0.5 * height, entry + height
     else:                                         # תיקון: התנגדות קרובה ושיא קודם
@@ -32,15 +36,16 @@ def trailing_stop(d, j, current):
 
 def simulate(d, s, method="bulkowski"):
     """מדמה את העסקה מיום הסטאפ. מחזיר תוצאה ביחידות סיכון (R), או None אם לא הייתה כניסה.
-    classic: סטופ מבני, אחרי יעד 1 לכניסה, יציאה בסגירה מתחת לממוצע 20.
-    bulkowski: הנמוך מבין הסטופים, אחרי יעד 1 נגרר בכל שיא חדש."""
+    שתי השיטות מתחילות מאותו סטופ, זה שנשלח בהתראה. ההבדל הוא בניהול אחרי יעד 1.
+    classic: אחרי יעד 1 לכניסה, יציאה בסגירה מתחת לממוצע 20.
+    bulkowski: אחרי יעד 1 נגרר בכל שיא חדש."""
     e, start = s["entry"], s["i"]
     if s["entry_type"] == "breakout":            # תבנית: מחכים לפריצה
         last = min(start + 1 + C.BREAKOUT_TRIGGER_DAYS, len(d))
         start = next((j for j in range(start + 1, last) if d.High.iloc[j] >= e), None)
         if start is None:
             return None
-    stop0 = s["structural_stop"] if method == "classic" else s["stop"]
+    stop0 = s["stop"]
     risk = e - stop0
     if risk <= 0:
         return None

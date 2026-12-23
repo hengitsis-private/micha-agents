@@ -19,8 +19,6 @@ def grade(s):
     if q >= C.GRADE_A["quality"] and rr >= C.GRADE_A["rr"] and risk != "גבוה": letter = "A"
     elif q >= C.GRADE_B["quality"] and rr >= C.GRADE_B["rr"]: letter = "B"
     else: letter = "C"
-    if risk_pct > C.MAX_RISK_PCT:                 # סיכון גבוה מדי = הורדת דרגה
-        letter = {"A": "B", "B": "C"}.get(letter, "C")
 
     return dict(quality=q, risk=risk, risk_pct=round(risk_pct, 1), rr=round(rr, 2), letter=letter,
                 gain1_pct=round((s["tp1"] / e - 1) * 100, 1),

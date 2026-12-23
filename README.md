@@ -8,13 +8,15 @@
 1. scan (אחרי הסגירה): מסנן מניות לטבלת watchlist.
 2. grade (שעה אחרי): סטאפ, דרגה ו-backtest. המאושרים ל-trade_candidates.
 3. morning (לפני הפתיחה): סיכום לטלגרם.
-4. monitor (כל 8 דקות): התראות על כניסה, יעדים, סטופ וסיום.
+4. monitor (כל 8 דקות): התראות על כניסה, יעדים, סטופ וסיום, ורישום עסקה וירטואלית.
+5. report (אחרי הסגירה): רווח והפסד של העסקאות הווירטואליות.
 
 ## איפה לשנות מה
 - מספרים וספים: config.py
 - כללי סטאפ: strategy/setups.py, strategy/patterns.py
 - סטופים ויעדים: strategy/exits.py (משפיע גם על ה-backtest וגם על המעקב)
 - ציון: strategy/grading.py
+- סכום לעסקה וירטואלית: PAPER_USD ב-config.py, החישוב ב-strategy/paper.py
 
 ## הרצה מקומית
 pip install -r requirements.txt
@@ -25,9 +27,10 @@ python -m jobs.morning
 pytest
 
 ## Railway
-ארבעה שירותי cron מאותו ריפו + Postgres:
+חמישה שירותי cron מאותו ריפו + Postgres:
 - python -m jobs.scan     0 22 * * 1-5
 - python -m jobs.grade    0 23 * * 1-5
 - python -m jobs.morning  0 13 * * 1-5
 - python -m jobs.monitor  */8 13-21 * * 1-5
+- python -m jobs.report   30 21 * * 1-5
 משתנים משותפים: DATABASE_URL, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, ALPACA_KEY ו-ALPACA_SECRET (אופציונלי).

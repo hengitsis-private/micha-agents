@@ -12,6 +12,7 @@ from core.notify import telegram
 from core import data
 from strategy.indicators import prepare
 from strategy.exits import trailing_stop
+from strategy import paper
 
 log = Logger("monitor")
 NY = ZoneInfo("America/New_York")
@@ -66,7 +67,7 @@ def step(t, c, s, q):
 def main():
     if not market_open():
         log.info("market closed, skipping"); return
-    start, alerts, errors = time.time(), [], 0
+    start, alerts, errors, trades = time.time(), [], 0, {}
     with RunLock(C.LOCKS["monitor"], log):
         with tx() as cur:
             cur.execute("SELECT ticker, data FROM trade_candidates"); cands = dict(cur.fetchall())
@@ -77,6 +78,11 @@ def main():
             try:
                 q = data.quote(t)
                 new, msg = step(t, c, s, q)
+                p = paper.update(s.get("paper"), s.get("status"), new, c, q, today())
+                if p:
+                    new = {**new, "paper": p}; trades[f"{t}|{p['opened']}"] = (t, p)
+                    if msg and p["status"] == "closed":
+                        msg += f" וירטואלי: {paper.money(paper.pnl(p), p['usd'])}."
                 log.info("checked", ticker=t, status=new["status"], last=q["last"], src=q["src"])
                 if msg:
                     alerts.append(msg); log.info("state change", ticker=t, frm=s.get("status"), to=new["status"])
@@ -88,6 +94,12 @@ def main():
                 cur.execute("""INSERT INTO monitor_state (ticker, state, updated_at) VALUES (%s, %s, now())
                                ON CONFLICT (ticker) DO UPDATE SET state = EXCLUDED.state, updated_at = now()""",
                             (t, dumps(s)))
+            for tid, (t, p) in trades.items():    # אותה טרנזקציה, כך שהמצב והעסקה תמיד תואמים
+                cur.execute("""INSERT INTO paper_trades (id, ticker, status, opened, closed, usd, realized, data)
+                               VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                               ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, closed = EXCLUDED.closed,
+                               realized = EXCLUDED.realized, data = EXCLUDED.data, updated_at = now()""",
+                            (tid, t, p["status"], p["opened"], p["closed"], p["usd"], p["realized"], dumps(p)))
     if alerts: telegram("\n".join(alerts), log)
     log.info("monitor finished", tickers=len(cands), alerts=len(alerts), errors=errors,
              seconds=round(time.time() - start, 1))

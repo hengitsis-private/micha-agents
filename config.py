@@ -19,7 +19,7 @@ FIB_LOOKBACK = 120
 # --- סטופים ויעדים ---
 STRUCT_STOP_BUFFER = 0.99         # 1% מתחת לשפל
 VOL_MULT = 2.0                    # מכפיל סטופ התנודתיות
-MAX_RISK_PCT = 8.0                # מעל זה הדרגה יורדת
+MAX_RISK_PCT = 8.0                # סטופ רחוק מזה = אין סטאפ
 MIN_RR_TARGET = 2.0               # יעד ברירת מחדל ביחידות סיכון
 
 # --- ציון ---
@@ -32,6 +32,9 @@ MAX_HOLD_DAYS = 30
 BREAKOUT_TRIGGER_DAYS = 5         # כמה ימים מחכים לפריצה
 ENTRY_TOL = 0.01                  # אזור כניסה בסטאפ תיקון
 
+# --- מסחר וירטואלי ---
+PAPER_USD = 200                   # דולרים לכל עסקה וירטואלית
+
 # --- Backtest ---
 BT_YEARS = "5y"
 BT_MIN_SAMPLES = 10
@@ -39,4 +42,4 @@ BT_MIN_AVG_R = 0.3
 BT_MIN_WIN_RATE = 0.5
 
 # --- נעילות (מזהה ייחודי לכל ג'וב) ---
-LOCKS = dict(scan=434343, grade=454545, morning=424242, monitor=464646)
+LOCKS = dict(scan=434343, grade=454545, morning=424242, monitor=464646, report=474747)

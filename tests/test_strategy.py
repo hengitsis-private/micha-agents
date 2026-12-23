@@ -1,9 +1,9 @@
 """בדיקות בסיס על נתונים סינתטיים. הרצה: pytest"""
 import numpy as np, pandas as pd
 from strategy.indicators import prepare
-from strategy.exits import simulate
+from strategy.exits import build_plan, simulate
 from strategy.grading import grade
-from strategy import trend_template as tt
+from strategy import paper, trend_template as tt
 
 def make(prices):
     p = np.array(prices, dtype=float)
@@ -36,3 +36,24 @@ def test_steady_uptrend_passes_template_except_rs():
     df = make(np.linspace(50, 150, 300))
     assert tt.check(df, rs_pct=90) is None
     assert tt.check(df, rs_pct=10) == "tt8_rs"
+
+def _plan_at(base_low):
+    d, _, _ = prepare(make([100] * 60))           # סטופ תנודתיות: 99 - 2*2 = 95
+    return build_plan(d, 59, "תיקון", "pullback", 100.0, base_low, ["x"])
+
+def test_nearest_stop_is_used():
+    assert abs(_plan_at(90.0)["stop"] - 95.0) < 1e-6      # המבני רחוק, נבחר התנודתיות
+    assert _plan_at(97.0)["stop"] == 97.0                 # המבני קרוב יותר
+
+def test_far_stop_means_no_setup():
+    d, _, _ = prepare(make([100] * 60)); d["hl22"] = 10.0
+    assert build_plan(d, 59, "תיקון", "pullback", 100.0, 85.0, ["x"]) is None
+
+def test_paper_trade_profit():
+    c = plan(letter="A")
+    q = lambda x: dict(last=x, high=x, low=x)
+    p = paper.update(None, "waiting", dict(status="in_position"), c, q(100.0), "2026-01-05")
+    p = paper.update(p, "in_position", dict(status="tp1"), c, q(110.0), "2026-01-07")
+    assert abs(paper.pnl(p, 110.0) - p["usd"] * 0.10) < 1e-6
+    p = paper.update(p, "tp1", dict(status="closed", result="tp2", stop=100.0), c, q(120.0), "2026-01-09")
+    assert p["status"] == "closed" and abs(paper.pnl(p) - p["usd"] * 0.15) < 1e-6   # חצי ב-10%, חצי ב-20%
