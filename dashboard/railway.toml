@@ -1,0 +1,12 @@
+# הגדרות שירות הדשבורד בלבד. לא נוגע בחמשת שירותי ה-cron הקיימים.
+# ב-Railway: שירות חדש מאותו ריפו -> Settings -> Config-as-code path: dashboard/railway.toml
+# ואז Networking -> Generate Domain לקבלת כתובת *.up.railway.app חינמית.
+[build]
+builder = "nixpacks"
+
+[deploy]
+startCommand = "python -m dashboard.app"
+healthcheckPath = "/healthz"
+healthcheckTimeout = 60
+restartPolicyType = "on_failure"
+restartPolicyMaxRetries = 3

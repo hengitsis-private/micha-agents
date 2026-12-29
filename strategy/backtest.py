@@ -2,7 +2,7 @@
 הפסיקה לפי המדגם. העבר של המניה עצמה רק מוסיף או מוריד מעט מהציון."""
 import numpy as np
 import config as C
-from strategy.setups import pullback
+from strategy.setups import pullback, ma150_touch
 from strategy.patterns import pattern_setups
 from strategy.grading import grade
 from strategy.exits import simulate, with_plan
@@ -13,6 +13,8 @@ METHODS = ("classic", "bulkowski")
 def all_setups(d, i, sl, sh):
     out = pattern_setups(d, i)
     s = pullback(d, i, sl, sh)
+    if s: out.append(s)
+    s = ma150_touch(d, i, sl, sh)
     if s: out.append(s)
     return out
 
@@ -90,11 +92,16 @@ def merge(parts):
 def _pick(trades, only_up):
     return [r for r, up, _ in trades if up or not only_up]
 
-def judge(pool, own, kind, only_up=False):
-    """פסיקה לסוג סטאפ לפי המדגם המשותף, עם הסטטיסטיקה של המניה עצמה לידה."""
-    by = {m: _stats(_pick(pool.get((C.EXIT_PLAN, kind, m), []), only_up)) for m in METHODS}
+SETUP_KINDS = ("תיקון", "דגל", "ספל וידית", "בסיס שטוח", "נגיעה בממוצע 150")
+
+def pool_stats(pool, only_up=False):
+    """סטטיסטיקת מדגם לכל סוג סטאפ ושיטה, לשמירה במטמון השבועי."""
+    return {kind: {m: _stats(_pick(pool.get((C.EXIT_PLAN, kind, m), []), only_up)) for m in METHODS}
+            for kind in SETUP_KINDS}
+
+def _verdict(by, own, kind):
     best = max(METHODS, key=lambda m: by[m]["avg_r"] if by[m]["avg_r"] is not None else -99)
-    b, mine = by[best], _stats(_pick(own.get((C.EXIT_PLAN, kind, best), []), only_up))
+    b, mine = by[best], _stats(_pick(own.get((C.EXIT_PLAN, kind, best), []), False))
     if b["n"] < C.BT_MIN_POOL: verdict = "אין מספיק מידע"
     elif b["avg_r"] > C.BT_MIN_AVG_R and b["win_rate"] >= C.BT_MIN_WIN_RATE: verdict = "מאושר"
     else: verdict = "נדחה"
@@ -102,3 +109,16 @@ def judge(pool, own, kind, only_up=False):
     if mine["n"] >= C.BT_MIN_SAMPLES:
         bonus = C.BT_OWN_BONUS if mine["avg_r"] > 0 else -C.BT_OWN_BONUS
     return dict(**b, method=best, compare=by, verdict=verdict, setup_type=kind, own=mine, bonus=bonus)
+
+def judge(pool, own, kind, only_up=False):
+    """פסיקה לסוג סטאפ לפי המדגם המשותף, עם הסטטיסטיקה של המניה עצמה לידה."""
+    by = {m: _stats(_pick(pool.get((C.EXIT_PLAN, kind, m), []), only_up)) for m in METHODS}
+    own = {(C.EXIT_PLAN, kind, m): [(r, True, l) for r, up, l in own.get((C.EXIT_PLAN, kind, m), [])
+                                     if up or not only_up] for m in METHODS}
+    return _verdict(by, own, kind)
+
+def judge_cached(stats, own, kind):
+    """אותה פסיקה, אבל סטטיסטיקת המדגם מגיעה מהמטמון השבועי במקום חישוב יומי מלא."""
+    empty = dict(n=0, win_rate=None, avg_r=None)
+    by = {m: (stats.get(kind) or {}).get(m) or empty for m in METHODS}
+    return _verdict(by, own, kind)
