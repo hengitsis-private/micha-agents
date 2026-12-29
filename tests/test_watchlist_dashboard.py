@@ -105,3 +105,57 @@ def test_dashboard_tradingview_link():
     from dashboard.app import PAGE
     assert "https://www.tradingview.com/chart/?symbol=" in PAGE
     assert 'target="_blank"' in PAGE and 'rel="noopener"' in PAGE
+
+def test_dashboard_token_login_flow(monkeypatch):
+    import dashboard.app as dash
+    monkeypatch.setenv("DASHBOARD_TOKEN", "secret-test-token")
+    client = dash.app.test_client()
+
+    # בלי טוקן: הדף מפנה למסך כניסה עם שדה טוקן, ה-API נשאר 401
+    r = client.get("/")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/login")
+    r = client.get("/login")
+    assert r.status_code == 200 and 'name="token"' in r.get_data(as_text=True)
+    assert 'type="password"' in r.get_data(as_text=True)
+    assert client.get("/api/watchlist").status_code == 401
+
+    # טוקן שגוי: שגיאה בעברית, בלי cookie ובלי לחשוף את הטוקן
+    r = client.post("/login", data={"token": "wrong"})
+    assert r.status_code == 401 and "הטוקן שגוי" in r.get_data(as_text=True)
+    assert "secret-test-token" not in r.get_data(as_text=True)
+    assert dash.COOKIE_NAME not in (r.headers.get("Set-Cookie") or "")
+
+    # טוקן נכון: הפניה לדשבורד + cookie HttpOnly, בלי הטוקן עצמו בערך
+    r = client.post("/login", data={"token": "secret-test-token"},
+                    base_url="https://example.test")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/")
+    cookie = r.headers.get("Set-Cookie") or ""
+    assert dash.COOKIE_NAME in cookie and "HttpOnly" in cookie
+    assert "SameSite=Lax" in cookie and "Secure" in cookie
+    assert "secret-test-token" not in cookie
+
+    # ה-cookie פותח את הדף ואת ה-API (payload מדומה, בלי רשת)
+    monkeypatch.setattr(dash, "build_payload", lambda: {"rows": []})
+    dash.CACHE.update(at=0.0, payload=None)
+    assert client.get("/", base_url="https://example.test").status_code == 200
+    assert client.get("/api/watchlist", base_url="https://example.test").status_code == 200
+
+    # יציאה מוחקת את ה-cookie וחוזרים למסך הכניסה
+    r = client.post("/logout", base_url="https://example.test")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/login")
+    assert client.get("/", base_url="https://example.test").status_code == 302
+
+def test_dashboard_header_and_query_token_still_work(monkeypatch):
+    import dashboard.app as dash
+    monkeypatch.setenv("DASHBOARD_TOKEN", "secret-test-token")
+    client = dash.app.test_client()
+    assert client.get("/?token=secret-test-token").status_code == 200
+    assert client.get("/", headers={"X-Dashboard-Token": "secret-test-token"}).status_code == 200
+    assert client.get("/?token=nope").status_code == 302
+
+def test_dashboard_no_token_configured_open(monkeypatch):
+    import dashboard.app as dash
+    monkeypatch.delenv("DASHBOARD_TOKEN", raising=False)
+    client = dash.app.test_client()
+    assert client.get("/").status_code == 200
+    assert client.get("/login").status_code == 302
