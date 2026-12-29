@@ -9,6 +9,11 @@ def prepare(df):
     for n in (20, 50, 150, 200):
         d[f"ma{n}"] = c.rolling(n).mean()
     d["ma150_slope"] = d["ma150"].diff(10)
+    d["ma150_slope20"] = (d["ma150"] / d["ma150"].shift(20) - 1) * 100   # % לחודש
+    delta = c.diff()
+    gain = delta.clip(lower=0).ewm(alpha=1 / 14, adjust=False).mean()
+    loss = (-delta.clip(upper=0)).ewm(alpha=1 / 14, adjust=False).mean()
+    d["rsi"] = 100 - 100 / (1 + gain / loss.replace(0, np.nan))
     tr = pd.concat([d.High - d.Low, (d.High - c.shift()).abs(), (d.Low - c.shift()).abs()], axis=1).max(axis=1)
     d["atr"] = tr.rolling(14).mean()
     d["hl22"] = (d.High - d.Low).rolling(C.VOL_DAYS).mean()

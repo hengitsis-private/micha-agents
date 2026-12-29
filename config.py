@@ -33,7 +33,7 @@ EXIT_PLANS = {
     "full_20":  dict(label="גובה מלא, 20 ימים",        tp1=1.0, tp2=2.0, days=20, rr_on="tp1"),
 }
 EXIT_PLAN = "half"                # התוכנית שבשימוש בפועל
-COMPARE_PLANS = True              # להשוות את כל התוכניות בכל ריצה של grade
+COMPARE_PLANS = True              # השוואת תוכניות רק ביום ה-backtest השבועי, לא כל יום
 CONTROLS = 3                      # כניסות אקראיות להשוואה, לכל עסקה
 
 # --- ציון ---
@@ -59,6 +59,36 @@ BT_MIN_SAMPLES = 10               # מינימום מקרים במניה עצמ�
 BT_OWN_BONUS = 5                  # נקודות איכות, פלוס או מינוס, לפי עבר המניה עצמה
 BT_MIN_AVG_R = 0.3
 BT_MIN_WIN_RATE = 0.5
+
+# --- רשימת מעקב אישית (עד 50) ---
+# מניות ברשימה מופיעות בדוחות ובדשבורד עם מצב לכל אחת, בלי לעבור את שערי גילוי היקום.
+PERSONAL_WATCHLIST_MAX = 50
+PERSONAL_WATCHLIST = [
+    dict(ticker="GOOGL", status="held",     sector="תוכנה/אינטרנט"),
+    dict(ticker="AVGO",  status="held",     sector="מוליכים למחצה"),
+    dict(ticker="NVDA",  status="held",     sector="מוליכים למחצה"),
+    dict(ticker="IBIT",  status="held",     sector="קריפטו"),
+    dict(ticker="PANW",  status="watching", sector="סייבר"),
+    dict(ticker="ZS",    status="watching", sector="סייבר"),
+    dict(ticker="OKTA",  status="watching", sector="סייבר"),
+    dict(ticker="XOM",   status="watching", sector="אנרגיה"),
+    dict(ticker="COP",   status="watching", sector="אנרגיה"),
+    dict(ticker="LNG",   status="watching", sector="אנרגיה"),
+    dict(ticker="WMB",   status="watching", sector="אנרגיה"),
+    dict(ticker="CRM",   status="watching", sector="תוכנה"),
+    dict(ticker="NOW",   status="watching", sector="תוכנה"),
+]
+
+# --- סטאפ נגיעה בממוצע 150 (שיטת מיכו) ---
+MA150_TOUCH_MAX_DIST_ATR = 1.0    # מתבשל: המחיר בתוך ATR אחד מהממוצע
+MA150_TOUCH_WAS_ABOVE_PCT = 0.05  # ב-10 הימים האחרונים היה לפחות 5% מעל הממוצע
+MA150_TOUCH_LOW_TOL = 0.01        # נגיעה: השפל היומי בתוך 1% מעל הממוצע
+
+# --- ריכוך שערים ---
+BACKTEST_ADVISORY = True          # פסיקת ה-backtest מוצגת ליד הסטאפ, לא מסתירה סטאפ A/B
+GRADE_C_IN_SUMMARY = True         # דרגה C מופיעה בסיכום היומי, לא בהתראה מיידית ולא נזרקת
+BT_WEEKDAY = 4                    # יום ה-backtest המלא השבועי (0=שני ... 4=שישי, UTC של grade)
+BT_CACHE_MAX_DAYS = 8             # אם אין מטמון טרי מזה, מריצים backtest גם לא ביום הקבוע
 
 # --- נעילות (מזהה ייחודי לכל ג'וב) ---
 LOCKS = dict(scan=434343, grade=454545, morning=424242, monitor=464646, report=474747)

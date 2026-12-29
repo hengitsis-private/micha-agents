@@ -10,6 +10,10 @@ CREATE TABLE IF NOT EXISTS trade_candidates (
   ticker TEXT PRIMARY KEY, data JSONB, run_id TEXT, created_at TIMESTAMPTZ DEFAULT now());
 CREATE TABLE IF NOT EXISTS monitor_state (
   ticker TEXT PRIMARY KEY, state JSONB, updated_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS personal_watchlist (
+  ticker TEXT PRIMARY KEY, data JSONB, run_id TEXT, created_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS bt_cache (
+  id INT PRIMARY KEY, data JSONB, updated_at TIMESTAMPTZ DEFAULT now());
 CREATE TABLE IF NOT EXISTS paper_trades (
   id TEXT PRIMARY KEY, ticker TEXT, status TEXT, opened DATE, closed DATE,
   usd NUMERIC, realized NUMERIC, data JSONB, updated_at TIMESTAMPTZ DEFAULT now());
