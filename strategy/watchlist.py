@@ -19,7 +19,7 @@ def analyze(meta, df, live_price=None):
     מחזיר שורת מצב לדוח ולדשבורד, כולל סטאפ אם קיים."""
     t = meta["ticker"]
     if df is None or len(df) < 160:
-        return dict(ticker=t, display=meta.get("display", t), note=meta.get("note", ""),
+        return dict(ticker=t, display=meta.get("display", t), note=meta.get("note", ""), desc=meta.get("desc", ""),
                     status=meta["status"], sector=meta.get("sector", ""),
                     state="warning", state_he=STATE_HE["warning"], error="אין מספיק נתונים")
     d, sl, sh = prepare(df)
@@ -44,7 +44,7 @@ def analyze(meta, df, live_price=None):
         state = "warning"
     else:
         state = "watching"
-    row = dict(ticker=t, display=meta.get("display", t), note=meta.get("note", ""),
+    row = dict(ticker=t, display=meta.get("display", t), note=meta.get("note", ""), desc=meta.get("desc", ""),
                status=meta["status"], sector=meta.get("sector", ""),
                state=state, state_he=STATE_HE[state], warning=warning,
                price=round(price, 2), close=round(close, 2),

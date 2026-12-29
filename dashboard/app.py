@@ -98,6 +98,7 @@ PAGE = r"""<!doctype html>
   .b-held{background:#1d3a5f;color:#9cc2ff}.b-trigger{background:#123d27;color:#5eeaa0}
   .b-brewing{background:#3d2f10;color:#ffc95e}.b-warning{background:#3d1719;color:#ff9a9e}
   .b-watching{background:#232f47;color:#aebdd4}
+  .desc{color:var(--muted);font-size:13.5px;line-height:1.55;margin-top:6px}
   .meta{display:flex;flex-wrap:wrap;gap:16px;color:var(--muted);font-size:13px;margin-top:8px}
   .meta b{color:var(--text);font-weight:600}
   .setup{margin-top:10px;font-size:13.5px}
@@ -148,6 +149,7 @@ function card(r){
       <div><span class="price">$${fmt(r.price)}</span>
         <span class="chg ${r.change_pct >= 0 ? "up" : "down"}">${signed(r.change_pct)}</span></div>
     </div>
+    ${r.desc ? `<div class="desc">${r.desc}</div>` : ""}
     ${r.error ? `<div class="meta err">${r.error}</div>` : `
     <div class="meta">
       <span>ממוצע 150 <b>$${fmt(r.ma150)}</b></span>

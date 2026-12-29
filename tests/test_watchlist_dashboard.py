@@ -55,8 +55,9 @@ def test_ma150_touch_rejected_below_average():
 
 def test_personal_watchlist_config():
     rows = watchlist.personal()
-    assert len(rows) == 25 and len(rows) <= C.PERSONAL_WATCHLIST_MAX
+    assert len(rows) == 29 and len(rows) <= C.PERSONAL_WATCHLIST_MAX
     assert "BRK-B" in [r["ticker"] for r in rows]  # yfinance format, display BRK.B
+    assert all(r.get("desc") for r in rows)  # תיאור עברי לכל מניה
     held = [r["ticker"] for r in rows if r["status"] == "held"]
     assert held == ["GOOGL", "AVGO", "NVDA", "IBIT"]
 
