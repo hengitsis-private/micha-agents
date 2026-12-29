@@ -142,7 +142,7 @@ function card(r){
   const s = r.setup;
   return `<section class="card" style="${border}">
     <div class="row">
-      <div><span class="ticker">${r.ticker}</span><a class="tv" target="_blank" rel="noopener"
+      <div><span class="ticker">${r.display || r.ticker}</span><a class="tv" target="_blank" rel="noopener"
         href="https://www.tradingview.com/chart/?symbol=${r.ticker.replace("-", ".")}">גרף TradingView ↗</a><span class="sector">${r.sector || ""}</span>
         <span class="badge b-${r.state}">${r.state_he}${r.warning && r.state !== "warning" ? " ⚠" : ""}</span></div>
       <div><span class="price">$${fmt(r.price)}</span>
@@ -153,6 +153,7 @@ function card(r){
       <span>ממוצע 150 <b>$${fmt(r.ma150)}</b></span>
       <span>מרחק <b>${signed(r.dist150_pct)}</b> (${fmt(r.dist150_atr,1)} ATR)</span>
       <span>ATR <b>${fmt(r.atr_pct,1)}%</b> ביום</span>
+      ${r.note ? `<span>${r.note}</span>` : ""}
       ${s ? `<span>${s.type}${s.planned ? " (מתוכנן)" : ""}${s.letter ? " · דרגה " + s.letter : ""}</span>` : "<span>אין סטאפ פעיל</span>"}
     </div>
     ${s ? `<div class="setup">כניסה <b>$${fmt(s.entry)}</b> · סטופ <b>$${fmt(s.stop)}</b> ·

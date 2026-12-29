@@ -15,8 +15,9 @@
 6. dashboard (תמיד דלוק): רשימת המעקב האישית עם מחיר חי וגרדיאנט צבעים.
 
 ## רשימת מעקב אישית
-13 מניות ב-`PERSONAL_WATCHLIST` ב-config.py (תקרה 50): מוחזקות GOOGL, AVGO, NVDA, IBIT;
-מעקב PANW, ZS, OKTA, XOM, COP, LNG, WMB, CRM, NOW. כל אחת מופיעה בדוחות ובדשבורד
+25 מניות ב-`PERSONAL_WATCHLIST` ב-config.py (תקרה 50): מוחזקות GOOGL, AVGO, NVDA, IBIT;
+מעקב PANW, ZS, OKTA, XOM, COP, LNG, WMB, CRM, NOW, RBRK, KO, PG, AMZN, MCD,
+LLY, V, BRK.B (בקוד BRK-B), RTX, UNP, DIS, VZ. הוספת שם = שורה אחת בקונפיג. כל אחת מופיעה בדוחות ובדשבורד
 עם מצב: מוחזקת / מתבשל / טריגר / אזהרה / מעקב, מרחק מממוצע 150 ו-ATR.
 סטאפים: תיקון, דגל, ספל וידית, בסיס שטוח, ונגיעה בממוצע 150 (שיטת מיכו,
 עם מצב מתבשל בתוך ATR אחד מהממוצע וטריגר חזרה מעל שיא אתמול).

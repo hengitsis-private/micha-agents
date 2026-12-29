@@ -19,7 +19,8 @@ def analyze(meta, df, live_price=None):
     מחזיר שורת מצב לדוח ולדשבורד, כולל סטאפ אם קיים."""
     t = meta["ticker"]
     if df is None or len(df) < 160:
-        return dict(ticker=t, status=meta["status"], sector=meta.get("sector", ""),
+        return dict(ticker=t, display=meta.get("display", t), note=meta.get("note", ""),
+                    status=meta["status"], sector=meta.get("sector", ""),
                     state="warning", state_he=STATE_HE["warning"], error="אין מספיק נתונים")
     d, sl, sh = prepare(df)
     i = len(d) - 1
@@ -43,7 +44,8 @@ def analyze(meta, df, live_price=None):
         state = "warning"
     else:
         state = "watching"
-    row = dict(ticker=t, status=meta["status"], sector=meta.get("sector", ""),
+    row = dict(ticker=t, display=meta.get("display", t), note=meta.get("note", ""),
+               status=meta["status"], sector=meta.get("sector", ""),
                state=state, state_he=STATE_HE[state], warning=warning,
                price=round(price, 2), close=round(close, 2),
                change_pct=round((price / prev - 1) * 100, 2) if prev else None,
@@ -75,10 +77,12 @@ def analyze(meta, df, live_price=None):
 def format_row(row):
     """שורת סיכום אחת לטלגרם."""
     if row.get("error"):
-        return f"{row['ticker']}: {row['error']}"
-    line = (f"{row['ticker']} [{row['state_he']}] {row['price']} ({row['change_pct']:+.1f}%) "
+        return f"{row.get('display', row['ticker'])}: {row['error']}"
+    line = (f"{row.get('display', row['ticker'])} [{row['state_he']}] {row['price']} ({row['change_pct']:+.1f}%) "
             f"מרחק מממוצע 150: {row['dist150_pct']:+.1f}% / {row['dist150_atr']:+.1f} ATR, "
             f"ATR {row['atr_pct']}%")
+    if row.get("note"):
+        line += f" · {row['note']}"
     s = row.get("setup")
     if s:
         line += (f"\n  {s['type']}: כניסה {s['entry']} סטופ {s['stop']} "

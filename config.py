@@ -75,8 +75,20 @@ PERSONAL_WATCHLIST = [
     dict(ticker="COP",   status="watching", sector="אנרגיה"),
     dict(ticker="LNG",   status="watching", sector="אנרגיה"),
     dict(ticker="WMB",   status="watching", sector="אנרגיה"),
-    dict(ticker="CRM",   status="watching", sector="תוכנה"),
-    dict(ticker="NOW",   status="watching", sector="תוכנה"),
+    dict(ticker="CRM",   status="watching", sector="תוכנה", note="מתחת לממוצע 150 — מעקב בלבד"),
+    dict(ticker="NOW",   status="watching", sector="תוכנה", note="מתחת לממוצע 150 — מעקב בלבד"),
+    dict(ticker="RBRK",  status="watching", sector="סייבר"),
+    dict(ticker="KO",    status="watching", sector="צריכה בסיסית"),
+    dict(ticker="PG",    status="watching", sector="צריכה בסיסית"),
+    dict(ticker="AMZN",  status="watching", sector="מסחר וענן"),
+    dict(ticker="MCD",   status="watching", sector="מסעדות"),
+    dict(ticker="LLY",   status="watching", sector="פארמה"),
+    dict(ticker="V",     status="watching", sector="תשלומים"),
+    dict(ticker="BRK-B", status="watching", sector="ביטוח והחזקות", display="BRK.B"),
+    dict(ticker="RTX",   status="watching", sector="ביטחון"),
+    dict(ticker="UNP",   status="watching", sector="רכבות"),
+    dict(ticker="DIS",   status="watching", sector="מדיה", note="מתוחה — מעקב לתיקון"),
+    dict(ticker="VZ",    status="watching", sector="תקשורת"),
 ]
 
 # --- סטאפ נגיעה בממוצע 150 (שיטת מיכו) ---
