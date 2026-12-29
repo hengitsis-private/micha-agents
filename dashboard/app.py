@@ -88,6 +88,9 @@ PAGE = r"""<!doctype html>
     border-inline-start:5px solid var(--line)}
   .row{display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between}
   .ticker{font-size:20px;font-weight:700;letter-spacing:.4px}
+  .tv{color:var(--blue);font-size:12.5px;text-decoration:none;margin-inline-start:8px;
+    border:1px solid var(--line);border-radius:999px;padding:2px 10px;vertical-align:middle}
+  .tv:hover{border-color:var(--blue)}
   .sector{color:var(--muted);font-size:12px;margin-inline-start:8px}
   .price{font-size:20px;font-weight:600} .chg{font-size:14px;margin-inline-start:8px}
   .up{color:var(--green)} .down{color:var(--red)}
@@ -139,7 +142,8 @@ function card(r){
   const s = r.setup;
   return `<section class="card" style="${border}">
     <div class="row">
-      <div><span class="ticker">${r.ticker}</span><span class="sector">${r.sector || ""}</span>
+      <div><span class="ticker">${r.ticker}</span><a class="tv" target="_blank" rel="noopener"
+        href="https://www.tradingview.com/chart/?symbol=${r.ticker.replace("-", ".")}">גרף TradingView ↗</a><span class="sector">${r.sector || ""}</span>
         <span class="badge b-${r.state}">${r.state_he}${r.warning && r.state !== "warning" ? " ⚠" : ""}</span></div>
       <div><span class="price">$${fmt(r.price)}</span>
         <span class="chg ${r.change_pct >= 0 ? "up" : "down"}">${signed(r.change_pct)}</span></div>

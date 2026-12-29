@@ -98,3 +98,8 @@ def test_backtest_weekly_day():
     friday = datetime(2027, 1, 1, tzinfo=timezone.utc)    # יום שישי
     assert friday.weekday() == C.BT_WEEKDAY and is_backtest_day(friday)
     assert not is_backtest_day(datetime(2027, 1, 4, tzinfo=timezone.utc))  # שני
+
+def test_dashboard_tradingview_link():
+    from dashboard.app import PAGE
+    assert "https://www.tradingview.com/chart/?symbol=" in PAGE
+    assert 'target="_blank"' in PAGE and 'rel="noopener"' in PAGE
