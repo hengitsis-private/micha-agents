@@ -2,6 +2,7 @@
 מצבים: held (מוחזקת), brewing (מתבשל), trigger (טריגר), warning (אזהרה), watching (מעקב)."""
 import numpy as np
 import config as C
+from core import personal as personal_config
 from strategy.indicators import prepare
 from strategy.setups import ma150_touch_state
 from strategy import backtest
@@ -11,16 +12,31 @@ STATE_HE = dict(held="מוחזקת", brewing="מתבשל", trigger="טריגר",
                 warning="אזהרה", watching="מעקב")
 
 def personal():
-    """הרשימה האישית מהקונפיג, חתוכה לתקרה של 50."""
-    return C.PERSONAL_WATCHLIST[:C.PERSONAL_WATCHLIST_MAX]
+    """הרשימה האישית מ-Postgres (personal_config), עם fallback ל-config.py.
+    מוחזקות קודם, חתוכה לתקרה של 50."""
+    rows, _source = personal_config.load()
+    return rows
+
+def personal_with_source():
+    """כמו personal(), עם מקור הנתונים ('db' או 'config') לדשבורד."""
+    return personal_config.load()
+
+def position_of(meta):
+    """שדות הפוזיציה האמיתית מהקונפיג, או None אם אין פוזיציה רשומה."""
+    pos = {k: meta.get(k) for k in personal_config.POSITION_FIELDS}
+    if not any(pos.get(k) not in (None, "") for k in
+               ("shares", "entry_price", "stop_price", "tp1", "tp2")):
+        return None
+    return pos
 
 def analyze(meta, df, live_price=None):
     """meta: שורת קונפיג. df: נתונים יומיים. live_price: מחיר תוך-יומי אם יש.
     מחזיר שורת מצב לדוח ולדשבורד, כולל סטאפ אם קיים."""
     t = meta["ticker"]
     if df is None or len(df) < 160:
-        return dict(ticker=t, display=meta.get("display", t), note=meta.get("note", ""), desc=meta.get("desc", ""),
+        return dict(ticker=t, display=meta.get("display") or t, note=meta.get("note", ""), desc=meta.get("desc", ""),
                     status=meta["status"], sector=meta.get("sector", ""),
+                    position=position_of(meta),
                     state="warning", state_he=STATE_HE["warning"], error="אין מספיק נתונים")
     d, sl, sh = prepare(df)
     i = len(d) - 1
@@ -44,8 +60,9 @@ def analyze(meta, df, live_price=None):
         state = "warning"
     else:
         state = "watching"
-    row = dict(ticker=t, display=meta.get("display", t), note=meta.get("note", ""), desc=meta.get("desc", ""),
+    row = dict(ticker=t, display=meta.get("display") or t, note=meta.get("note", ""), desc=meta.get("desc", ""),
                status=meta["status"], sector=meta.get("sector", ""),
+               position=position_of(meta),
                state=state, state_he=STATE_HE[state], warning=warning,
                price=round(price, 2), close=round(close, 2),
                change_pct=round((price / prev - 1) * 100, 2) if prev else None,
@@ -83,6 +100,23 @@ def format_row(row):
             f"ATR {row['atr_pct']}%")
     if row.get("note"):
         line += f" · {row['note']}"
+    pos = row.get("position")
+    if pos:
+        bits = []
+        if pos.get("shares") is not None:
+            bits.append(f"{pos['shares']:g} מניות")
+        if pos.get("entry_price") is not None:
+            bits.append(f"כניסה {pos['entry_price']:g}")
+        if pos.get("stop_price") is not None:
+            bits.append(f"סטופ {pos['stop_price']:g}")
+        if pos.get("tp1") is not None:
+            bits.append(f"יעד 1 {pos['tp1']:g}")
+        if pos.get("tp2") is not None:
+            bits.append(f"יעד 2 {pos['tp2']:g}")
+        if bits:
+            line += "\n  פוזיציה: " + " · ".join(bits)
+        if pos.get("plan_note"):
+            line += f"\n  תוכנית: {pos['plan_note']}"
     s = row.get("setup")
     if s:
         line += (f"\n  {s['type']}: כניסה {s['entry']} סטופ {s['stop']} "

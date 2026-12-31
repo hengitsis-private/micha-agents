@@ -53,7 +53,8 @@ def test_ma150_touch_rejected_below_average():
     d, sl, sh = prepare(frame(np.linspace(170, 60, 300)))
     assert ma150_touch_state(d, len(d) - 1) is None
 
-def test_personal_watchlist_config():
+def test_personal_watchlist_config(monkeypatch):
+    monkeypatch.delenv("DATABASE_URL", raising=False)   # fallback לקונפיג, בלי DB אמיתי
     rows = watchlist.personal()
     assert len(rows) == 30 and len(rows) <= C.PERSONAL_WATCHLIST_MAX
     assert "BRK-B" in [r["ticker"] for r in rows]  # yfinance format, display BRK.B
@@ -61,7 +62,7 @@ def test_personal_watchlist_config():
     assert nvo and nvo[0]["status"] == "watching" and "LLY" in nvo[0].get("note", "")
     assert all(r.get("desc") for r in rows)  # תיאור עברי לכל מניה
     held = [r["ticker"] for r in rows if r["status"] == "held"]
-    assert held == ["GOOGL", "AVGO", "NVDA", "IBIT"]
+    assert held == ["GOOGL", "AVGO", "NVDA", "ABT"]   # IBIT נמכרה 31.12.2026
 
 def test_analyze_held_and_warning_states():
     meta = dict(ticker="TEST", status="held", sector="x")

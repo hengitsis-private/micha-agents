@@ -1,4 +1,5 @@
-"""דשבורד רשימת המעקב האישית. קריאה בלבד, בלי פעולות מסחר.
+"""דשבורד רשימת המעקב האישית. בלי פעולות מסחר; עריכת קונפיג (סטטוס,
+פוזיציה, הערות) נשמרת בטבלת personal_config ב-Postgres אם מוגדר DATABASE_URL.
 הרצה מקומית: python -m dashboard.app  (http://localhost:8080)
 Railway: שירות נפרד מאותו ריפו, קובץ הגדרות dashboard/railway.toml, דומיין חינמי *.up.railway.app.
 אם מוגדר DASHBOARD_TOKEN, בעלייה מוצג מסך כניסה עם שדה טוקן; אחרי אימות
@@ -6,9 +7,10 @@ Railway: שירות נפרד מאותו ריפו, קובץ הגדרות dashboar
 X-Dashboard-Token, לתאימות לאחור."""
 import hashlib, hmac, os, time
 from datetime import datetime, timezone
+from urllib.parse import urlparse
 from flask import Flask, jsonify, make_response, redirect, request, abort
 import config as C
-from core import data
+from core import data, personal as personal_config
 from strategy import watchlist, gradient
 
 app = Flask(__name__)
@@ -43,7 +45,7 @@ def _is_https():
     return request.is_secure or request.headers.get("X-Forwarded-Proto") == "https"
 
 def build_payload():
-    metas = watchlist.personal()
+    metas, source = watchlist.personal_with_source()
     frames = data.daily_many([m["ticker"] for m in metas], C.SCAN_PERIOD)
     rows, sources = [], set()
     for meta in metas:
@@ -61,6 +63,8 @@ def build_payload():
                                          s["tp1"], s["tp2"]) if s else None
         rows.append(row)
     return dict(rows=rows, sources=sorted(sources),
+                config_source=source,
+                editing_enabled=bool(os.getenv("DATABASE_URL")) and source == "db",
                 updated_at=datetime.now(timezone.utc).isoformat(),
                 held=sum(1 for r in rows if r["state"] == "held"),
                 triggers=sum(1 for r in rows if r["state"] == "trigger"),
@@ -76,6 +80,37 @@ def api_watchlist():
         CACHE["payload"] = build_payload()
         CACHE["at"] = time.time()
     return jsonify(CACHE["payload"])
+
+def _same_origin():
+    """בדיקת Origin נגד CSRF: אם נשלח Origin/Referer, המארח חייב להיות שלנו."""
+    for header in ("Origin", "Referer"):
+        value = request.headers.get(header)
+        if value:
+            return urlparse(value).netloc == request.host
+    return True
+
+@app.post("/api/personal/<ticker>")
+def api_personal_update(ticker):
+    if not _authorized():
+        abort(401)
+    if not _same_origin():
+        abort(403)
+    if not os.getenv("DATABASE_URL"):
+        return jsonify(error="עריכה מושבתת: לא מוגדר DATABASE_URL לשירות הדשבורד, "
+                             "הרשימה נקראת מ-config.py"), 503
+    fields = request.get_json(silent=True)
+    if fields is None:
+        fields = request.form.to_dict()
+    try:
+        row = personal_config.update_via_db(ticker.upper(), fields)
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
+    except LookupError:
+        return jsonify(error=f"{ticker.upper()} לא נמצאה ברשימה האישית"), 404
+    except Exception as e:
+        return jsonify(error=f"השמירה נכשלה: {e}"), 500
+    CACHE.update(at=0.0, payload=None)   # הרענון הבא יקרא את הקונפיג החדש
+    return jsonify(ok=True, row=row)
 
 @app.get("/healthz")
 def healthz():
@@ -198,6 +233,14 @@ PAGE = r"""<!doctype html>
   .labels{display:flex;justify-content:space-between;color:var(--muted);font-size:11.5px;margin-top:5px}
   footer{max-width:1180px;margin:auto;padding:0 20px 30px;color:var(--muted);font-size:12px;line-height:1.7}
   .err{color:#ff9a9e}
+  .pos{margin-top:8px;font-size:13.5px;color:#9cc2ff}
+  details.edit{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+  details.edit summary{cursor:pointer;color:var(--muted);font-size:13px}
+  .editgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:10px}
+  .editgrid label{font-size:12px;color:var(--muted);display:grid;gap:4px}
+  .editgrid input,.editgrid select{background:var(--bg);color:var(--text);
+    border:1px solid var(--line);border-radius:8px;padding:8px;font-size:14px;width:100%}
+  .editmsg{font-size:13px;margin-top:8px}
 </style>
 </head>
 <body>
@@ -226,6 +269,44 @@ const token = new URLSearchParams(location.search).get("token");
 const api = r => "/api/watchlist" + (r || token ? "?" + [r && "refresh=1", token && "token=" + token].filter(Boolean).join("&") : "");
 const fmt = (x, d=2) => x == null ? "—" : Number(x).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
 const signed = x => x == null ? "—" : (x > 0 ? "+" : "") + fmt(x, 1) + "%";
+const esc = x => String(x ?? "").replace(/[&<>"']/g,
+  c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let editingEnabled = false;
+function editForm(r){
+  const p = r.position || {};
+  const num = (name, label, val) =>
+    `<label>${label}<input name="${name}" type="number" step="any" min="0" value="${val ?? ""}"></label>`;
+  if(!editingEnabled)
+    return `<div class="editmsg" style="color:var(--muted)">עריכה מושבתת: הרשימה נקראת מ-config.py (אין DATABASE_URL לדשבורד).</div>`;
+  return `<details class="edit"><summary>עריכת סטטוס ופוזיציה</summary>
+    <form class="editform" data-ticker="${esc(r.ticker)}">
+      <div class="editgrid">
+        <label>סטטוס<select name="status">
+          <option value="watching" ${r.status === "watching" ? "selected" : ""}>מעקב</option>
+          <option value="held" ${r.status === "held" ? "selected" : ""}>מוחזקת</option></select></label>
+        ${num("shares", "כמות מניות", p.shares)}
+        ${num("entry_price", "מחיר כניסה", p.entry_price)}
+        <label>תאריך כניסה<input name="entry_date" type="date" value="${esc(p.entry_date || "")}"></label>
+        ${num("stop_price", "סטופ", p.stop_price)}
+        ${num("tp1", "יעד 1", p.tp1)}
+        ${num("tp2", "יעד 2", p.tp2)}
+        <label>הערה<input name="note" type="text" value="${esc(r.note || "")}"></label>
+        <label>תוכנית<input name="plan_note" type="text" value="${esc(p.plan_note || "")}"></label>
+      </div>
+      <button type="submit" style="margin-top:10px">שמירה</button>
+      <span class="editmsg"></span>
+    </form></details>`;
+}
+function positionLine(r){
+  const p = r.position; if(!p) return "";
+  const bits = [];
+  if(p.shares != null) bits.push(`${fmt(p.shares, p.shares % 1 ? 2 : 0)} מניות`);
+  if(p.entry_price != null) bits.push(`כניסה $${fmt(p.entry_price)}`);
+  if(p.stop_price != null) bits.push(`סטופ $${fmt(p.stop_price)}`);
+  if(p.tp1 != null) bits.push(`יעד 1 $${fmt(p.tp1)}`);
+  if(p.tp2 != null) bits.push(`יעד 2 $${fmt(p.tp2)}`);
+  return `<div class="pos">פוזיציה: ${bits.join(" · ")}${p.plan_note ? " · " + esc(p.plan_note) : ""}</div>`;
+}
 function markerPct(r){
   const s = r.setup; if(!s) return null;
   const lo = s.stop, hi = s.tp2;
@@ -243,7 +324,8 @@ function card(r){
       <div><span class="price">$${fmt(r.price)}</span>
         <span class="chg ${r.change_pct >= 0 ? "up" : "down"}">${signed(r.change_pct)}</span></div>
     </div>
-    ${r.desc ? `<div class="desc">${r.desc}</div>` : ""}
+    ${r.desc ? `<div class="desc">${esc(r.desc)}</div>` : ""}
+    ${positionLine(r)}
     ${r.error ? `<div class="meta err">${r.error}</div>` : `
     <div class="meta">
       <span>ממוצע 150 <b>$${fmt(r.ma150)}</b></span>
@@ -258,6 +340,7 @@ function card(r){
     <div class="bar"><div class="marker" style="inset-inline-start:calc(${pct}% - 1px)"></div></div>
     <div class="labels"><span>סטופ $${fmt(s.stop)}</span><span>כניסה $${fmt(s.entry)}</span>
       <span>יעד 1 $${fmt(s.tp1)}</span><span>יעד 2 $${fmt(s.tp2)}</span></div>` : ""}`}
+    ${editForm(r)}
   </section>`;
 }
 async function load(refresh){
@@ -267,17 +350,36 @@ async function load(refresh){
     const res = await fetch(api(refresh));
     if(!res.ok) throw new Error(res.status);
     const d = await res.json();
+    editingEnabled = !!d.editing_enabled;
     document.getElementById("list").innerHTML = d.rows.map(card).join("");
+    document.querySelectorAll(".editform").forEach(f => f.onsubmit = saveEdit);
     document.getElementById("chips").innerHTML =
       `<span class="chip">מוחזקות <b>${d.held}</b></span><span class="chip">טריגר <b>${d.triggers}</b></span>` +
       `<span class="chip">מתבשל <b>${d.brewing}</b></span><span class="chip">אזהרות <b>${d.warnings}</b></span>` +
-      `<span class="chip">סך הכל <b>${d.rows.length}/50</b></span>`;
+      `<span class="chip">סך הכל <b>${d.rows.length}/50</b></span>` +
+      `<span class="chip">מקור קונפיג <b>${d.config_source === "db" ? "Postgres" : "config.py"}</b></span>`;
     document.getElementById("updated").textContent =
       "עודכן " + new Date(d.updated_at).toLocaleTimeString("he-IL") + " · רענון אוטומטי כל 5 דקות";
     document.getElementById("src").textContent = "מקור מחיר: " + (d.sources.join(", ") || "סגירה אחרונה") + ".";
   }catch(e){
     document.getElementById("updated").innerHTML = `<span class="err">הרענון נכשל (${e.message})</span>`;
   }finally{ btn.disabled = false; btn.textContent = "רענון עכשיו"; }
+}
+async function saveEdit(ev){
+  ev.preventDefault();
+  const form = ev.target, msg = form.querySelector(".editmsg");
+  const fields = Object.fromEntries(new FormData(form).entries());
+  msg.textContent = "שומר…"; msg.className = "editmsg";
+  try{
+    const res = await fetch("/api/personal/" + form.dataset.ticker +
+      (token ? "?token=" + token : ""),
+      {method: "POST", headers: {"Content-Type": "application/json"},
+       body: JSON.stringify(fields)});
+    const d = await res.json();
+    if(!res.ok) throw new Error(d.error || res.status);
+    msg.textContent = "נשמר ✓ מרענן…";
+    await load(true);
+  }catch(e){ msg.textContent = "השמירה נכשלה: " + e.message; msg.className = "editmsg err"; }
 }
 document.getElementById("refresh").onclick = () => load(true);
 load(false);
