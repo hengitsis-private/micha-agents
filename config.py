@@ -62,12 +62,15 @@ BT_MIN_WIN_RATE = 0.5
 
 # --- רשימת מעקב אישית (עד 50) ---
 # מניות ברשימה מופיעות בדוחות ובדשבורד עם מצב לכל אחת, בלי לעבור את שערי גילוי היקום.
+# המקור האמיתי הוא טבלת personal_config ב-Postgres (נערכת מהדשבורד);
+# הרשימה כאן היא זרע ראשוני ו-fallback כשאין DATABASE_URL. ראה core/personal.py.
 PERSONAL_WATCHLIST_MAX = 50
 PERSONAL_WATCHLIST = [
     dict(ticker="GOOGL", status="held",     sector="תוכנה/אינטרנט", desc="גוגל: חיפוש, יוטיוב, אנדרואיד וענן Google Cloud. מנוע הפרסום הגדול בעולם, עם דחיפה חזקה ל-AI."),
     dict(ticker="AVGO",  status="held",     sector="מוליכים למחצה", desc="ברודקום: שבבי תקשורת ומאיצי AI למרכזי נתונים, וגם תוכנה ארגונית. ספקית מרכזית של שבבי AI מותאמים לגוגל ומטא."),
     dict(ticker="NVDA",  status="held",     sector="מוליכים למחצה", desc="אנבידיה: מעבדי GPU ותוכנת CUDA לאימון והרצת AI. השחקנית הדומיננטית בתשתית ה-AI העולמית."),
-    dict(ticker="IBIT",  status="held",     sector="קריפטו", desc="קרן סל של בלאקרוק על ביטקוין. חשיפה למחיר הביטקוין בלי להחזיק מטבעות ישירות."),
+    dict(ticker="IBIT",  status="watching", sector="קריפטו", note="נמכרה 31.12.2026",
+         desc="קרן סל של בלאקרוק על ביטקוין. חשיפה למחיר הביטקוין בלי להחזיק מטבעות ישירות."),
     dict(ticker="PANW",  status="watching", sector="סייבר", desc="פאלו אלטו נטוורקס: פלטפורמת סייבר אחת לארגונים, רשת, ענן ונקודות קצה. המובילה בגישת הפלטפורמה המאוחדת."),
     dict(ticker="ZS",    status="watching", sector="סייבר", desc="זסקיילר: אבטחת גישה בענן לפי Zero Trust, בלי VPN מסורתי. כל חיבור נבדק לפי זהות והקשר."),
     dict(ticker="OKTA",  status="watching", sector="סייבר", desc="אוקטה: ניהול זהויות וגישה לארגונים, כניסה אחת לכל האפליקציות. שומרת מי נכנס למה בארגון."),
@@ -92,7 +95,9 @@ PERSONAL_WATCHLIST = [
     dict(ticker="DIS",   status="watching", sector="מדיה", desc="דיסני: סרטים, פארקים, ESPN וסטרימינג דיסני+. מותגי תוכן מהחזקים בעולם, במעבר מערוצי כבלים לסטרימינג.", note="מתוחה — מעקב לתיקון"),
     dict(ticker="PGR",   status="watching", sector="ביטוח רכב", note="ביטוח כמו CB — לעקוב אחרי שתיהן, לא לקנות את שתיהן",
          desc="פרוגרסיב: ביטוח רכב ישיר בארה\"ב, עם חיתום מבוסס נתונים. מהרווחיות והצומחות בענף."),
-    dict(ticker="ABT",   status="watching", sector="בריאות",
+    dict(ticker="ABT",   status="held",     sector="בריאות",
+         shares=3, entry_price=113.0, entry_date="2026-12-30", stop_price=102.89,
+         tp1=119.06, tp2=129.24, plan_note="למכור חצי ביעד 1 ולהעלות סטופ לכניסה",
          desc="אבוט: מכשור רפואי, בדיקות, תזונה ותרופות. מובילה בחיישני סוכר רציפים FreeStyle Libre."),
     dict(ticker="CB",    status="watching", sector="ביטוח", note="ביטוח כמו PGR — לעקוב אחרי שתיהן, לא לקנות את שתיהן",
          desc="צ'אב: ביטוח עסקי ופרטי בכל העולם, חיתום שמרני ורווחי. מהאיכותיות בענף הביטוח."),

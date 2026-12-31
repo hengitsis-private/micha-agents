@@ -15,10 +15,15 @@
 6. dashboard (תמיד דלוק): רשימת המעקב האישית עם מחיר חי וגרדיאנט צבעים.
 
 ## רשימת מעקב אישית
-29 מניות ב-`PERSONAL_WATCHLIST` ב-config.py (תקרה 50): מוחזקות GOOGL, AVGO, NVDA, IBIT;
-מעקב PANW, ZS, OKTA, XOM, COP, LNG, WMB, CRM, NOW, RBRK, KO, PG, AMZN, MCD,
-LLY, V, BRK.B (בקוד BRK-B), RTX, UNP, DIS, VZ, PGR, ABT, CB, ISRG.
-לכל מניה תיאור עברי קצר שמוצג בדשבורד. הוספת שם = שורה אחת בקונפיג. כל אחת מופיעה בדוחות ובדשבורד
+30 מניות (תקרה 50): מוחזקות GOOGL, AVGO, NVDA, ABT;
+מעקב IBIT, PANW, ZS, OKTA, XOM, COP, LNG, WMB, CRM, NOW, RBRK, KO, PG, AMZN, MCD,
+LLY, NVO, V, BRK.B (בקוד BRK-B), RTX, UNP, DIS, PGR, CB, ISRG, VZ.
+המקור האמיתי הוא טבלת `personal_config` ב-Postgres: סטטוס, הערות ושדות
+פוזיציה (כמות, מחיר ותאריך כניסה, סטופ, יעד 1, יעד 2, תוכנית) נערכים
+מהדשבורד בלי שינוי קוד. `PERSONAL_WATCHLIST` ב-config.py הוא הזרע הראשוני
+(נטען אוטומטית לטבלה ריקה, בלי לדרוס עריכות) ו-fallback כשאין `DATABASE_URL`
+או ה-DB לא זמין. הוספת שם חדש עדיין דורשת שורת זרע בקונפיג.
+לכל מניה תיאור עברי קצר שמוצג בדשבורד. כל אחת מופיעה בדוחות ובדשבורד
 עם מצב: מוחזקת / מתבשל / טריגר / אזהרה / מעקב, מרחק מממוצע 150 ו-ATR.
 סטאפים: תיקון, דגל, ספל וידית, בסיס שטוח, ונגיעה בממוצע 150 (שיטת מיכו,
 עם מצב מתבשל בתוך ATR אחד מהממוצע וטריגר חזרה מעל שיא אתמול).
@@ -37,6 +42,9 @@ LLY, V, BRK.B (בקוד BRK-B), RTX, UNP, DIS, VZ, PGR, ABT, CB, ISRG.
 אופציונלי: `DASHBOARD_TOKEN` מציג בעלייה מסך כניסה עם שדה טוקן; אחרי אימות
 נשמר cookie חתום (HttpOnly) ל-30 יום, ויש כפתור יציאה. נתמכים גם
 `?token=...` בכתובת וכותרת `X-Dashboard-Token`.
+עריכת סטטוס ופוזיציה בכל כרטיס ("עריכת סטטוס ופוזיציה") נשמרת ל-Postgres
+דרך `POST /api/personal/<ticker>` מאחורי אותו אימות, עם בדיקת Origin.
+בלי `DATABASE_URL` לדשבורד העריכה מושבתת והרשימה נקראת מ-config.py.
 
 ## איפה לשנות מה
 - מספרים וספים: config.py
@@ -68,6 +76,9 @@ pytest
 דשבורד: שירות חדש ונפרד מאותו ריפו, בלי לגעת בשירותי ה-cron:
 1. New Service -> GitHub Repo -> micha-agents.
 2. Settings -> Config-as-code path: `dashboard/railway.toml`.
-3. Variables: ALPACA_KEY, ALPACA_SECRET (אופציונלי), DASHBOARD_TOKEN (מומלץ).
+3. Variables: ALPACA_KEY, ALPACA_SECRET (אופציונלי), DASHBOARD_TOKEN (מומלץ),
+   ו-DATABASE_URL כמשתנה Reference לשירות ה-Postgres של הפרויקט
+   (Variables -> New Variable -> Add Reference -> Postgres -> DATABASE_URL).
+   בלי זה הדשבורד עובד ב-fallback מ-config.py והעריכה מושבתת.
 4. Networking -> Generate Domain: כתובת חינמית `*.up.railway.app`.
 עלות משוערת: שירות קטן תמיד דלוק, בערך $2.5–5 לחודש לפי שימוש.

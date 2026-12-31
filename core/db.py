@@ -12,6 +12,13 @@ CREATE TABLE IF NOT EXISTS monitor_state (
   ticker TEXT PRIMARY KEY, state JSONB, updated_at TIMESTAMPTZ DEFAULT now());
 CREATE TABLE IF NOT EXISTS personal_watchlist (
   ticker TEXT PRIMARY KEY, data JSONB, run_id TEXT, created_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS personal_config (
+  ticker TEXT PRIMARY KEY, status TEXT NOT NULL DEFAULT 'watching',
+  sector TEXT DEFAULT '', "desc" TEXT DEFAULT '', note TEXT DEFAULT '',
+  display TEXT, sort_order INT DEFAULT 0, active BOOLEAN DEFAULT TRUE,
+  shares NUMERIC, entry_price NUMERIC, entry_date DATE,
+  stop_price NUMERIC, tp1 NUMERIC, tp2 NUMERIC, plan_note TEXT DEFAULT '',
+  updated_at TIMESTAMPTZ DEFAULT now());
 CREATE TABLE IF NOT EXISTS bt_cache (
   id INT PRIMARY KEY, data JSONB, updated_at TIMESTAMPTZ DEFAULT now());
 CREATE TABLE IF NOT EXISTS paper_trades (
